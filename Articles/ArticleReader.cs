@@ -24,17 +24,25 @@ public sealed class ArticleReader(FluentCmsClient cms, CmsMedia media, IHttpCont
     {
         PageCache.AddTags(httpContextAccessor.HttpContext, TypeTags);
 
-        var result = await cms.ListAsync<Article>(
-            new ContentQuery
-            {
-                Locale = locale,
-                Sort = [ArticleFields.PublishedOn.Descending()],
-                Page = page,
-                PageSize = PageSize,
-                Populate = [ArticleFields.Author.Path, ArticleFields.Tags.Path, ArticleFields.Hero.Path],
-            },
-            cancellationToken);
-        return new ArticleList(result.Items, result.NextCursor is not null);
+        try
+        {
+            var result = await cms.ListAsync<Article>(
+                new ContentQuery
+                {
+                    Locale = locale,
+                    Sort = [ArticleFields.PublishedOn.Descending()],
+                    Page = page,
+                    PageSize = PageSize,
+                    Populate = [ArticleFields.Author.Path, ArticleFields.Tags.Path, ArticleFields.Hero.Path],
+                },
+                cancellationToken);
+            return new ArticleList(result.Items, result.NextCursor is not null);
+        }
+        catch (FluentCmsProblemException problem) when (problem.Code == "FCMS2207" && problem.Errors.Any(error => error.Path == "page"))
+        {
+            // FCMS2207 on `page`: the page is deeper than the host reads, so it counts as one past the last.
+            return new ArticleList([], HasNext: false);
+        }
     }
 
     public async Task<ArticleRead?> GetAsync(string locale, string slug, CancellationToken cancellationToken)
