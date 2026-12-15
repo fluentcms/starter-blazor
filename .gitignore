@@ -424,3 +424,7 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# Tailwind CSS: the standalone CLI the build downloads, and the stylesheet it writes
+/.tailwind/
+/wwwroot/app.css

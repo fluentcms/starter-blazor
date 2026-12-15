@@ -1,0 +1,9 @@
+* text=auto eol=lf
+
+# The generator writes LF and `--check` compares bytes.
+Cms/** text eol=lf
+
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary

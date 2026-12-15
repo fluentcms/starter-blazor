@@ -1,0 +1,14 @@
+<Project>
+
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageVersion Include="FluentCMS.Client" Version="1.0.0" />
+    <!-- The Blazor script. The SDK references it at the version of its own runtime, which changes with every SDK patch
+         and would break the locked restore; named here, it stays at this version until Dependabot moves it. -->
+    <PackageVersion Include="Microsoft.AspNetCore.App.Internal.Assets" Version="10.0.16" />
+  </ItemGroup>
+
+</Project>
