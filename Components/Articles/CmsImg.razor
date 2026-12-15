@@ -1,0 +1,15 @@
+<img src="@Image.Src" alt="@(Alt ?? Image.Alt)" title="@Title" width="@Image.Width" height="@Image.Height" class="@Class" loading="lazy" decoding="async" />
+
+@code {
+    [Parameter, EditorRequired]
+    public CmsImage Image { get; set; } = default!;
+
+    [Parameter]
+    public string? Alt { get; set; }
+
+    [Parameter]
+    public string? Title { get; set; }
+
+    [Parameter]
+    public string? Class { get; set; }
+}

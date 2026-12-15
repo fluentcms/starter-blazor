@@ -2,7 +2,7 @@
 
 The official Blazor frontend starter for [FluentCMS](https://github.com/fluentcms/FluentCMS), a headless CMS for .NET. It is a Blazor Web App on .NET 10 with static server-side rendering only, reads published content through the Delivery API with [`FluentCMS.Client`](https://www.nuget.org/packages/FluentCMS.Client), and is styled with Tailwind CSS v4 through its standalone CLI, with no Node.
 
-It is a scaffold so far: one placeholder page. The pages of the Blog sample, draft preview and revalidation by webhook come next ([fluentcms/FluentCMS#4091](https://github.com/fluentcms/FluentCMS/issues/4091)).
+It shows the articles of the Blog sample in two locales, cached in the output cache. Draft preview and revalidation by webhook come next ([fluentcms/FluentCMS#4091](https://github.com/fluentcms/FluentCMS/issues/4091)).
 
 ## Requirements
 

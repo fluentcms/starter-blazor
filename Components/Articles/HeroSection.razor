@@ -1,0 +1,21 @@
+@inject CmsMedia Media
+
+<div class="space-y-2">
+    @if (Media.ToImage(Block.Image) is { } image)
+    {
+        <CmsImg Image="image" Class="h-auto w-full rounded" />
+    }
+    @if (!string.IsNullOrEmpty(Block.Heading))
+    {
+        <h2 class="text-2xl font-semibold">@Block.Heading</h2>
+    }
+    @if (!string.IsNullOrEmpty(Block.Subheading))
+    {
+        <p class="text-gray-600">@Block.Subheading</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public HeroBlock Block { get; set; } = default!;
+}

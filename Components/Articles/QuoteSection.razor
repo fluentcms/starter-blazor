@@ -1,0 +1,12 @@
+<figure class="border-l-4 border-gray-300 pl-4">
+    <blockquote class="italic">@Block.Text</blockquote>
+    @if (!string.IsNullOrEmpty(Block.Attribution))
+    {
+        <figcaption class="mt-1 text-sm text-gray-600">@Block.Attribution</figcaption>
+    }
+</figure>
+
+@code {
+    [Parameter, EditorRequired]
+    public QuoteBlock Block { get; set; } = default!;
+}

@@ -1,0 +1,24 @@
+@if (Author?.Name is not null || PublishedOn is not null)
+{
+    <p class="flex flex-wrap gap-3 text-sm text-gray-600">
+        @if (Author?.Name is { } name)
+        {
+            <span>@name</span>
+        }
+        @if (PublishedOn is { } publishedOn)
+        {
+            <PublishDate Value="publishedOn" Locale="@Locale" />
+        }
+    </p>
+}
+
+@code {
+    [Parameter]
+    public Author? Author { get; set; }
+
+    [Parameter]
+    public DateTimeOffset? PublishedOn { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Locale { get; set; } = "";
+}

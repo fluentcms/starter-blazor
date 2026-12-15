@@ -1,0 +1,23 @@
+@inject CmsMedia Media
+
+@{
+    var images = (Block.Images ?? []).Select(Media.ToImage).OfType<CmsImage>().ToList();
+    var columns = Math.Clamp(Block.Columns ?? 3, 1, 6);
+}
+<figure>
+    <div class="grid gap-2" style="grid-template-columns: repeat(@columns, minmax(0, 1fr))">
+        @foreach (var image in images)
+        {
+            <CmsImg Image="image" Class="h-auto w-full rounded" />
+        }
+    </div>
+    @if (!string.IsNullOrEmpty(Block.Caption))
+    {
+        <figcaption class="mt-1 text-sm text-gray-600">@Block.Caption</figcaption>
+    }
+</figure>
+
+@code {
+    [Parameter, EditorRequired]
+    public GalleryBlock Block { get; set; } = default!;
+}
