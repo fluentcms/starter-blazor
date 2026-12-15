@@ -1,0 +1,13 @@
+@* The bridge's module, in the document of every request with the preview cookie: enhanced navigation runs no script it
+   adds, and a draft page may be reached by one. *@
+@inject AdminOrigin AdminOrigin
+
+@if (PreviewCookie.IsPresent(HttpContext.Request) && AdminOrigin.Current is not null)
+{
+    <script type="module" src="@Assets["preview-bridge.js"]"></script>
+}
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+}

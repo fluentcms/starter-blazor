@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.OutputCaching;
+using Site.Preview;
 
 namespace Site.Infrastructure;
 
@@ -24,7 +25,8 @@ public static class PageCache
             options.AddPolicy(Policy, policy => policy
                 .Expire(Lifetime)
                 .SetVaryByQuery([])
-                .SetVaryByHost(false));
+                .SetVaryByHost(false)
+                .AddPolicy<PreviewBypass>());
         });
 
     // After the routing that WebApplication adds first, so that the output cache sees the policy of the page's endpoint.
@@ -48,6 +50,35 @@ public static class PageCache
             return next(context);
         });
         return app.UseOutputCache();
+    }
+
+    // A request with the preview cookie is neither answered from the cache nor stored in it, whatever the page renders,
+    // so that a draft never reaches a visitor without the cookie. It runs after the default policy, which enables both.
+    private sealed class PreviewBypass : IOutputCachePolicy
+    {
+        public ValueTask CacheRequestAsync(OutputCacheContext context, CancellationToken cancellation)
+        {
+            if (PreviewCookie.IsPresent(context.HttpContext.Request))
+            {
+                context.EnableOutputCaching = false;
+                context.AllowCacheLookup = false;
+                context.AllowCacheStorage = false;
+            }
+
+            return ValueTask.CompletedTask;
+        }
+
+        public ValueTask ServeFromCacheAsync(OutputCacheContext context, CancellationToken cancellation) => ValueTask.CompletedTask;
+
+        public ValueTask ServeResponseAsync(OutputCacheContext context, CancellationToken cancellation)
+        {
+            if (PreviewCookie.IsPresent(context.HttpContext.Request))
+            {
+                context.AllowCacheStorage = false;
+            }
+
+            return ValueTask.CompletedTask;
+        }
     }
 
     public static void AddTags(HttpContext? context, params ReadOnlySpan<string> tags)

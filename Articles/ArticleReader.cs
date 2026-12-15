@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text.Json;
 using FluentCMS.Client;
 using Site.Cms;
@@ -13,7 +14,7 @@ public sealed record ArticleList(IReadOnlyList<Article> Items, bool HasNext);
 public sealed record ArticleRead(Article Article, IReadOnlyDictionary<Guid, CmsImage> Images, IReadOnlyDictionary<string, string> Alternates);
 
 // Every read of the host, with the cache tags of what it reads and the relations it populates.
-public sealed class ArticleReader(FluentCmsClient cms, CmsMedia media, IHttpContextAccessor httpContextAccessor)
+public sealed class ArticleReader(FluentCmsClient cms, CmsMedia media, IHttpContextAccessor httpContextAccessor, IHttpClientFactory httpClientFactory)
 {
     public const int PageSize = 10;
 
@@ -72,8 +73,25 @@ public sealed class ArticleReader(FluentCmsClient cms, CmsMedia media, IHttpCont
         return new ArticleRead(article, await images, await alternates);
     }
 
-    // A media node of rich text holds only the id of its asset, so each asset is read for its URL.
-    private async Task<IReadOnlyDictionary<Guid, CmsImage>> ReadBodyImagesAsync(JsonElement? body, string locale, CancellationToken cancellationToken)
+    // A preview token reads the draft of its one entry and locale, on a client without the key: the host refuses a request
+    // that carries both. Not cached, so it adds no tag.
+    public async Task<Article> GetDraftAsync(string token, Guid id, string locale, CancellationToken cancellationToken)
+    {
+        using var http = httpClientFactory.CreateClient(FluentCmsServiceCollectionExtensions.PreviewClient);
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Preview", token);
+        return await new FluentCmsClient(http).GetAsync<Article>(
+            id,
+            new ContentQuery
+            {
+                Locale = locale,
+                Status = QueryStatus.Draft,
+                Populate = [ArticleFields.Author.Path, ArticleFields.Tags.Path, ArticleFields.Hero.Path, ArticleFields.Sections.Path],
+            },
+            cancellationToken);
+    }
+
+    // A media node of rich text holds only the id of its asset, so each asset is read for its URL, with the key.
+    public async Task<IReadOnlyDictionary<Guid, CmsImage>> ReadBodyImagesAsync(JsonElement? body, string locale, CancellationToken cancellationToken)
     {
         HashSet<Guid> ids = [];
         if (body is { ValueKind: JsonValueKind.Object } root)

@@ -1,6 +1,7 @@
 using Site.Articles;
 using Site.Components;
 using Site.Infrastructure;
+using Site.Preview;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -10,6 +11,7 @@ builder.Services.AddPageCache();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<CmsMedia>();
 builder.Services.AddScoped<ArticleReader>();
+builder.Services.AddPreview();
 
 var app = builder.Build();
 
@@ -24,6 +26,7 @@ app.UseAntiforgery();
 app.UsePageCache();
 
 app.MapStaticAssets();
+app.MapPreview();
 app.MapRazorComponents<App>();
 
 app.Run();

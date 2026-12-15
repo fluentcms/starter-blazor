@@ -1,0 +1,29 @@
+@* data-enhance-nav="false": the exit is a full load, as the plain link of the Next.js starter is. *@
+<aside role="status" class="mb-8 flex items-center justify-between gap-4 rounded border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+    <span>
+        @if (ChildContent is null)
+        {
+            <text>You are viewing a draft preview.</text>
+        }
+        else
+        {
+            @ChildContent
+        }
+    </span>
+    <a href="@ExitHref" data-enhance-nav="false" class="shrink-0 font-medium underline">Exit preview</a>
+</aside>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Locale { get; set; } = "";
+
+    [Parameter]
+    public string? Slug { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private string ExitHref => string.IsNullOrEmpty(Slug)
+        ? $"{PreviewEndpoints.Path}/exit?locale={Uri.EscapeDataString(Locale)}"
+        : $"{PreviewEndpoints.Path}/exit?locale={Uri.EscapeDataString(Locale)}&slug={Uri.EscapeDataString(Slug)}";
+}
