@@ -174,6 +174,8 @@ dotnet run
 
 Open `http://localhost:5100`. It redirects to `/en/articles`, the list of the sample's articles, ten to a page. Open an article, and switch to `fr` with the language links. Images load in the visitor's browser from `FluentCms:Url`; private media is not shown.
 
+The sample has two published articles in `en` and one in `fr`, so the list has one page until you publish more. The further pages are `/en/articles/page/2` and on, with "Previous" and "Next" links. A page past the last one, an unknown locale or slug, and any other address answer 404 with "Page not found". When the host does not answer, a page already in the cache is still served, without its images, and any other page answers 500 with "Something went wrong".
+
 The list and article pages are in the ASP.NET Core output cache for one hour, so a change on the host shows later, or at once with a [webhook](#webhook). The cache entries are tagged `article`, `author`, `tag` and, on an article page, `article:<id>`.
 
 The build makes the stylesheet: it writes `wwwroot/app.css` from `Styles/app.css`, minified in Release. It uses the standalone CLI of Tailwind CSS. The first build downloads the CLI from its GitHub release into `.tailwind/` and checks its SHA-256; later builds work offline. Tailwind reads class names from `Components/` only. Windows on Arm runs the x64 build of the CLI, and musl Linux gets the musl builds. The site was built on Windows on Arm, Linux x64 and Linux arm64; macOS and musl Linux were not tried. `dotnet build` needs no host and no settings.
@@ -202,9 +204,9 @@ A draft of an article shows on the site inside the admin's preview pane. Set two
 
 3. `FluentCms:AdminOrigin` on the site, which you set above: the admin's origin, `http` or `https`, in lowercase, with no default port and no path. When the value is not an origin, the site logs a warning at start, no other origin may frame it and the preview sends no messages.
 
-Then, with the host and the site running, open an article in the admin and press Preview. Reload the admin first if the button is not there. The pane shows the draft with a banner, and a save refreshes it. The "Published page" switch shows the published page; the admin then says that the page does not answer the preview, which is expected. "Exit preview" in the banner leaves the preview and goes to the published article, or to the list when there is none. On an article page other than the draft's, a banner offers "Open the draft". The list pages show published content.
+Then, with the host and the site running, open an article in the admin and press Preview. Reload the admin first if the button is not there. The pane shows the draft with a banner, and a save refreshes it. The "Published page" switch shows the published page; the admin then says that the page does not answer the preview, which is expected. "Exit preview" in the banner leaves the preview and goes to the published article, or to the list when there is none. An article page other than the draft's shows only a banner, which offers "Open the draft". The list pages show published content.
 
-The preview keeps one cookie, `fluentcms_preview`, which is `HttpOnly; Secure; SameSite=None; Partitioned` and lives as long as the token, at most 24 hours. The admin is served over HTTPS only, so the frame is cross-site even on your machine. This was tried in Chromium-based browsers on Windows, with the site on `http://localhost`. Firefox, Safari, a browser that blocks third-party cookies and a deployed cross-site frame over HTTPS were not tried. A site on plain HTTP under a host name other than `localhost` cannot be previewed.
+The preview keeps one cookie, `fluentcms_preview`, which is `HttpOnly; Secure; SameSite=None; Partitioned` and lives as long as the token, at most 24 hours. A token from the admin lasts 10 minutes by default (`FluentCms:PreviewTokens:DefaultLifetime` on the host); after that the banner says that the preview has expired, and Preview in the admin opens a new one. The admin is served over HTTPS only, so the frame is cross-site even on your machine. This was tried in Chromium-based browsers on Windows, with the site on `http://localhost`. Firefox, Safari, a browser that blocks third-party cookies and a deployed cross-site frame over HTTPS were not tried. A site on plain HTTP under a host name other than `localhost` cannot be previewed.
 
 Limits to know about:
 
@@ -240,7 +242,7 @@ Leave it off unless every receiver of the host's webhooks is in your own network
 
 The Docker image runs in Production. There the target must use `https`, so an `http` address is refused with `FCMS1561`. Inside the container, `localhost` is the container itself, and the name of your machine there is `host.docker.internal`. That address is private, so it needs `AllowPrivateNetworks` too, and `http` needs Development.
 
-For local use only, change the `cms` service in `compose.yaml`. Add the two `environment` values below to the ones it has, and `extra_hosts` at the level of `image`. Then run `docker compose up -d` again.
+For local use only, change the `cms` service in `compose.yaml`. Add the two `environment` values below to the ones it has, and on Linux `extra_hosts` at the level of `image`; Docker Desktop knows the name, and the line does no harm there. Then run `docker compose up -d` again.
 
 ```yaml
     environment:
@@ -415,6 +417,8 @@ dotnet run -- --urls http://localhost:5101
 ```
 
 **The site stops at start with `The setting FluentCms:Url is missing or invalid`, or the same for `FluentCms:Key`.** Set the named setting in user secrets or in its environment variable. User secrets are read in the Development environment only, which `dotnet run` uses.
+
+**`docker compose ps` shows the host as unhealthy.** Look in `docker compose logs cms`. `The certificate data cannot be read with the provided password` means that `CERT_PASSWORD` in `.env` is not the password of `fluentcms-cert.pfx`: delete the file, export the certificate again with the password of `.env`, then run `docker compose up -d`.
 
 **Creating the webhook fails with "The address is not a public one, and the server does not deliver to private networks" (`FCMS1562`).** `AllowPrivateNetworks` is off, or the host was not restarted after you set it.
 
