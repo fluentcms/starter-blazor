@@ -1,5 +1,3 @@
-<!-- markdownlint-disable MD013 -- one paragraph or table row per line -->
-
 # AGENTS.md
 
 Instructions for a coding agent working in this project, a site made from [starter-blazor](https://github.com/fluentcms/starter-blazor). [README.md](README.md) covers the same topics in more detail.
@@ -25,7 +23,7 @@ It is a Blazor Web App on .NET 10 with static server-side rendering only, styled
 | `build/Tailwind.targets` | downloads the Tailwind CLI and builds `wwwroot/app.css` |
 | `appsettings.json`, `Properties/launchSettings.json` | the logging levels, and the address `http://localhost:5100` of `dotnet run` |
 | `Site.csproj`, `Directory.Packages.props`, `packages.lock.json` | the project, the package versions and their lock file |
-| `.config/dotnet-tools.json`, `global.json`, `.github/` | the `fluentcms` tool, the SDK version, CI and Dependabot |
+| `.config/dotnet-tools.json`, `global.json`, `.markdownlint-cli2.jsonc`, `.github/` | the `fluentcms` tool, the SDK version, the Markdown lint rules, CI and Dependabot |
 
 ## Commands
 

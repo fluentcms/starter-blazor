@@ -1,5 +1,3 @@
-<!-- markdownlint-disable MD013 -- one paragraph or table row per line -->
-
 # FluentCMS Blazor starter
 
 The official Blazor frontend starter for [FluentCMS](https://github.com/fluentcms/FluentCMS), a headless CMS for .NET. It is a Blazor Web App on .NET 10 with static server-side rendering only, reads content through the Delivery API with [`FluentCMS.Client`](https://www.nuget.org/packages/FluentCMS.Client), and uses Tailwind CSS v4. It shows the articles of the Blog sample: a paged list and an article page in `en` and `fr`, a draft preview inside the FluentCMS admin, and cache eviction by webhook.
