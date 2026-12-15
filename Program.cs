@@ -2,6 +2,7 @@ using Site.Articles;
 using Site.Components;
 using Site.Infrastructure;
 using Site.Preview;
+using Site.Webhooks;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -28,5 +29,6 @@ app.UsePageCache();
 app.MapStaticAssets();
 app.MapPreview();
 app.MapRazorComponents<App>();
+app.MapWebhook();
 
 app.Run();
