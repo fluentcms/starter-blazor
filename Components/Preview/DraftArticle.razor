@@ -1,0 +1,42 @@
+@* The article page for a request with the preview cookie. *@
+@inject AdminOrigin AdminOrigin
+
+<HeadContent>
+    <meta name="robots" content="noindex, nofollow" />
+</HeadContent>
+
+@switch (State)
+{
+    case DraftShown draft:
+        <PreviewBanner Locale="@Locale" Slug="@draft.Address" />
+        @if (AdminOrigin.Current is { } origin)
+        {
+            @* The bridge to the admin; the module of App.razor gives it its behaviour. No attribute carries the token. *@
+            <fluentcms-preview hidden data-admin-origin="@origin" data-type="article" data-id="@draft.Session.Id.ToString("D")" data-locale="@draft.Session.Locale"></fluentcms-preview>
+        }
+        <ArticleView Article="draft.Article" Images="draft.Images" Locale="@Locale" />
+        break;
+    case DraftElsewhere elsewhere:
+        <PageTitle>Draft preview</PageTitle>
+        <PreviewBanner Locale="@Locale" Slug="@Slug">
+            This page is not the article being previewed. <a href="@elsewhere.Path" data-enhance-nav="false" class="underline">Open the draft</a>.
+        </PreviewBanner>
+        break;
+    default:
+        <PageTitle>Draft preview</PageTitle>
+        <PreviewBanner Locale="@Locale" Slug="@Slug">
+            This preview has expired. Open it again from the admin, or exit to the published site.
+        </PreviewBanner>
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public DraftState State { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public string Locale { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string Slug { get; set; } = "";
+}
