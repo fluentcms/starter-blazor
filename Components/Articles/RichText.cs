@@ -211,7 +211,7 @@ public sealed class RichText : ComponentBase
         builder.CloseElement();
     }
 
-    // http, https, mailto and site-relative only. Browsers drop control characters and read "\" as "/", so both are refused.
+    // http, https, mailto, tel and site-relative only. Browsers drop control characters and read "\" as "/", so both are refused.
     private static string? SafeHref(string? value)
     {
         if (value is null || value.Any(c => char.IsControl(c) || c == '\\'))
@@ -228,6 +228,7 @@ public sealed class RichText : ComponentBase
         return href.StartsWith("http:", StringComparison.OrdinalIgnoreCase)
             || href.StartsWith("https:", StringComparison.OrdinalIgnoreCase)
             || href.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)
+            || href.StartsWith("tel:", StringComparison.OrdinalIgnoreCase)
             ? href
             : null;
     }
