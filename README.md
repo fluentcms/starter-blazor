@@ -57,7 +57,17 @@ dotnet dev-certs https --trust
 dotnet dev-certs https --export-path fluentcms-cert.pfx --password <password>
 ```
 
-On Linux, the container's user must be able to read the file (`chmod 644 fluentcms-cert.pfx`).
+On Linux, `--trust` ends with an error until `SSL_CERT_DIR` includes the folder of the trusted certificate, and the export works either way. On Ubuntu, this before the two commands avoids the error:
+
+```bash
+export SSL_CERT_DIR="$HOME/.aspnet/dev-certs/trust:/usr/lib/ssl/certs"
+```
+
+On Linux, the export also makes a file that only you can read, and the container runs as another user. Make the file readable before you start the host:
+
+```bash
+chmod 644 fluentcms-cert.pfx
+```
 
 Put the same password in a file `.env` in that folder:
 
@@ -182,7 +192,7 @@ The sample has two published articles in `en` and one in `fr`, so the list has o
 
 The list and article pages are in the ASP.NET Core output cache for one hour, so a change on the host shows later, or at once with a [webhook](#webhook). The cache entries are tagged `article`, `author`, `tag` and, on an article page, `article:<id>`.
 
-The build makes the stylesheet: it writes `wwwroot/app.css` from `Styles/app.css`, minified in Release. It uses the standalone CLI of Tailwind CSS. The first build downloads the CLI from its GitHub release into `.tailwind/` and checks its SHA-256; later builds work offline. Tailwind reads class names from `Components/` only. Windows on Arm runs the x64 build of the CLI, and musl Linux gets the musl builds. The site was built on Windows on Arm, Linux x64 and Linux arm64; macOS and musl Linux were not tried. `dotnet build` needs no host and no settings.
+The build makes the stylesheet: it writes `wwwroot/app.css` from `Styles/app.css`, minified in Release. It uses the standalone CLI of Tailwind CSS. The first build downloads the CLI from its GitHub release into `.tailwind/` and checks its SHA-256; later builds work offline. Tailwind reads class names from `Components/` only. Windows on Arm runs the x64 build of the CLI, and musl Linux gets the musl builds. The site was built on Windows on Arm, Linux x64, Linux arm64 and musl Linux (Alpine) on arm64; macOS and musl Linux on x64 were not tried. `dotnet build` needs no host and no settings.
 
 ## Preview
 
@@ -263,7 +273,7 @@ With Docker Desktop on Windows, the site can keep listening on `localhost`. With
 dotnet run -- --urls http://0.0.0.0:5100
 ```
 
-Docker Engine on Linux was not tried ([#12](https://github.com/fluentcms/starter-blazor/issues/12)).
+This was tried with Docker Engine on Ubuntu 24.04 in WSL 2, on arm64.
 
 Do not keep these lines on a deployed host. Keep it in Production, with `AllowPrivateNetworks` off and a public `https` target, such as `https://<site>/api/revalidate`.
 
@@ -422,7 +432,7 @@ dotnet run -- --urls http://localhost:5101
 
 **The site stops at start with `The setting FluentCms:Url is missing or invalid`, or the same for `FluentCms:Key`.** Set the named setting in user secrets or in its environment variable. User secrets are read in the Development environment only, which `dotnet run` uses.
 
-**`docker compose ps` shows the host as unhealthy.** Look in `docker compose logs cms`. `The certificate data cannot be read with the provided password` means that `CERT_PASSWORD` in `.env` is not the password of `fluentcms-cert.pfx`: delete the file, export the certificate again with the password of `.env`, then run `docker compose up -d`.
+**`docker compose ps` shows the host as unhealthy.** Look in `docker compose logs cms`. `The certificate data cannot be read with the provided password` means that `CERT_PASSWORD` in `.env` is not the password of `fluentcms-cert.pfx`: delete the file, export the certificate again with the password of `.env`, then run `docker compose up -d`. `Access to the path '/certs/https.pfx' is denied` means that the container cannot read the file: run `chmod 644 fluentcms-cert.pfx`, then `docker compose restart`.
 
 **Creating the webhook fails with "The address is not a public one, and the server does not deliver to private networks" (`FCMS1562`).** `AllowPrivateNetworks` is off, or the host was not restarted after you set it.
 
