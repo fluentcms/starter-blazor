@@ -1,0 +1,21 @@
+@page "/Error"
+@using System.Diagnostics
+
+<PageTitle>Error</PageTitle>
+
+<h1 class="text-3xl font-semibold tracking-tight">Something went wrong</h1>
+<p class="mt-4">The page could not be shown. Try again in a moment.</p>
+@if (RequestId is not null)
+{
+    <p class="mt-4 text-sm text-gray-600">Request ID: <code>@RequestId</code></p>
+}
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string? RequestId { get; set; }
+
+    protected override void OnInitialized() =>
+        RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+}

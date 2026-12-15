@@ -1,0 +1,76 @@
+<Project>
+
+  <!-- Tailwind CSS v4 through its standalone CLI, from the release of tailwindlabs/tailwindcss. A new version needs the
+       SHA-256 of each file from that release's sha256sums.txt. -->
+  <PropertyGroup>
+    <TailwindVersion>4.3.5</TailwindVersion>
+    <TailwindInput>$(MSBuildProjectDirectory)/Styles/app.css</TailwindInput>
+    <TailwindOutput>$(MSBuildProjectDirectory)/wwwroot/app.css</TailwindOutput>
+    <TailwindDirectory>$(MSBuildProjectDirectory)/.tailwind/$(TailwindVersion)/</TailwindDirectory>
+    <_TailwindArchitecture>$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)</_TailwindArchitecture>
+  </PropertyGroup>
+
+  <!-- Tailwind v4 has no Windows Arm64 build; Windows 11 on Arm runs the x64 one under emulation. -->
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <TailwindAsset Condition="'$(_TailwindArchitecture)' == 'X64' Or '$(_TailwindArchitecture)' == 'Arm64'">tailwindcss-windows-x64.exe</TailwindAsset>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+    <TailwindAsset Condition="'$(_TailwindArchitecture)' == 'X64'">tailwindcss-macos-x64</TailwindAsset>
+    <TailwindAsset Condition="'$(_TailwindArchitecture)' == 'Arm64'">tailwindcss-macos-arm64</TailwindAsset>
+  </PropertyGroup>
+
+  <!-- Alpine and other musl distributions need the musl builds; the SDK's runtime identifier says which C library runs. -->
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
+    <_TailwindLibc Condition="$([System.Runtime.InteropServices.RuntimeInformation]::RuntimeIdentifier.Contains('musl'))">-musl</_TailwindLibc>
+    <TailwindAsset Condition="'$(_TailwindArchitecture)' == 'X64'">tailwindcss-linux-x64$(_TailwindLibc)</TailwindAsset>
+    <TailwindAsset Condition="'$(_TailwindArchitecture)' == 'Arm64'">tailwindcss-linux-arm64$(_TailwindLibc)</TailwindAsset>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <TailwindSha256 Condition="'$(TailwindAsset)' == 'tailwindcss-windows-x64.exe'">2803583268c53f4713e89943e211081fddb186c0a4a7d07b5c342c6ae853ec95</TailwindSha256>
+    <TailwindSha256 Condition="'$(TailwindAsset)' == 'tailwindcss-macos-x64'">a63702686a3ed048b3135d84a73be49ea9d47f880c9b20e54b3ef60934ad8cdf</TailwindSha256>
+    <TailwindSha256 Condition="'$(TailwindAsset)' == 'tailwindcss-macos-arm64'">f3f4f5d1727e2b693b8f1c9a1492b5dd87008c86ea286bee1589cb458e6235fc</TailwindSha256>
+    <TailwindSha256 Condition="'$(TailwindAsset)' == 'tailwindcss-linux-x64'">e47695cee3f0d90623a91f3939b08bdee610eb5ad99340adff9d4145b284d6cc</TailwindSha256>
+    <TailwindSha256 Condition="'$(TailwindAsset)' == 'tailwindcss-linux-arm64'">ffcd0d21dbd7c605dc12743ff0c0b47debc963c86b399674084c1c8f2c96ecad</TailwindSha256>
+    <TailwindSha256 Condition="'$(TailwindAsset)' == 'tailwindcss-linux-x64-musl'">bb050edd13f15006d872a9bb1772b908618a8df6806d30bf095cba26a09e640b</TailwindSha256>
+    <TailwindSha256 Condition="'$(TailwindAsset)' == 'tailwindcss-linux-arm64-musl'">564dad3028c029b0c69042c66a7a79873ed7289b73fcb7b37973fbf79cb9a32f</TailwindSha256>
+    <TailwindExecutable>$(TailwindDirectory)$(TailwindAsset)</TailwindExecutable>
+  </PropertyGroup>
+
+  <Target Name="TailwindInstall" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Error Condition="'$(TailwindAsset)' == ''" Text="Tailwind CSS v$(TailwindVersion) has no standalone CLI for this operating system and architecture ($(_TailwindArchitecture))." />
+
+    <!-- The file gets its final name only once its hash is right, so a broken download is fetched again. -->
+    <DownloadFile Condition="!Exists('$(TailwindExecutable)')"
+                  SourceUrl="https://github.com/tailwindlabs/tailwindcss/releases/download/v$(TailwindVersion)/$(TailwindAsset)"
+                  DestinationFolder="$(TailwindDirectory)"
+                  DestinationFileName="$(TailwindAsset).download"
+                  SkipUnchangedFiles="false"
+                  Retries="2"
+                  Timeout="300000" />
+    <VerifyFileHash Condition="!Exists('$(TailwindExecutable)')" File="$(TailwindExecutable).download" Hash="$(TailwindSha256)" />
+    <Move Condition="!Exists('$(TailwindExecutable)')" SourceFiles="$(TailwindExecutable).download" DestinationFiles="$(TailwindExecutable)" />
+    <Exec Condition="!$([MSBuild]::IsOSPlatform('Windows'))" Command="chmod +x &quot;$(TailwindExecutable)&quot;" />
+
+    <VerifyFileHash File="$(TailwindExecutable)" Hash="$(TailwindSha256)" />
+  </Target>
+
+  <!-- Before the build, so that the stylesheet exists when the static web assets are resolved. -->
+  <Target Name="TailwindBuild" BeforeTargets="BeforeBuild" DependsOnTargets="TailwindInstall" Condition="'$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <_TailwindMinify Condition="'$(Configuration)' == 'Release'">--minify</_TailwindMinify>
+    </PropertyGroup>
+
+    <Exec Command="&quot;$(TailwindExecutable)&quot; --input &quot;$(TailwindInput)&quot; --output &quot;$(TailwindOutput)&quot; $(_TailwindMinify)"
+          WorkingDirectory="$(MSBuildProjectDirectory)"
+          StandardOutputImportance="low"
+          StandardErrorImportance="normal" />
+
+    <!-- A fresh clone has no wwwroot/app.css when the project is evaluated, so the glob of the SDK did not see it. -->
+    <ItemGroup>
+      <Content Include="wwwroot/app.css" Exclude="@(Content)" />
+    </ItemGroup>
+  </Target>
+
+</Project>
