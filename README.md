@@ -1,68 +1,387 @@
 # FluentCMS Blazor starter
 
-The official Blazor frontend starter for [FluentCMS](https://github.com/fluentcms/FluentCMS), a headless CMS for .NET. It is a Blazor Web App on .NET 10 with static server-side rendering only, reads published content through the Delivery API with [`FluentCMS.Client`](https://www.nuget.org/packages/FluentCMS.Client), and is styled with Tailwind CSS v4 through its standalone CLI, with no Node.
+The official Blazor frontend starter for [FluentCMS](https://github.com/fluentcms/FluentCMS), a headless CMS for .NET. It is a Blazor Web App on .NET 10 with static server-side rendering only, reads content through the Delivery API with [`FluentCMS.Client`](https://www.nuget.org/packages/FluentCMS.Client), and uses Tailwind CSS v4. It shows the articles of the Blog sample: a paged list and an article page in `en` and `fr`, a draft preview inside the FluentCMS admin, and cache eviction by webhook.
 
-It shows the articles of the Blog sample in two locales, cached in the output cache. Draft preview and revalidation by webhook come next ([fluentcms/FluentCMS#4091](https://github.com/fluentcms/FluentCMS/issues/4091)).
+To get it, choose "Use this template" on GitHub and clone your new repository, or clone this one:
+
+```bash
+git clone https://github.com/fluentcms/starter-blazor my-site
+```
+
+The commands below run on Windows in PowerShell. Where a POSIX shell needs another command, both are given. A value in `<angle brackets>` is yours to fill in.
+
+`my-site`, or the folder of your own clone, is the site folder below.
 
 ## Requirements
 
-- The .NET 10 SDK.
-- A FluentCMS host, for example one made with `dotnet new fluentcms --sample blog` from the `FluentCMS.Templates` package, and an API key of the class `delivery`.
+- The .NET 10 SDK. You need it for the site, for a host from the template, and to make the certificate of the Docker path.
+- Git.
+- For the Docker path, Docker with Compose.
+- Internet access for the first build.
 
-`dotnet build` needs neither the host nor any setting. The first build downloads the Tailwind CSS CLI from its GitHub release into `.tailwind/` and checks its SHA-256; later builds work offline.
+There is no Node.
 
-## Run it
+## Run a FluentCMS host
 
-Make a delivery key in the host project's folder:
+Take one of the two paths. Keep the host in a folder of its own, beside the site folder and not inside it: start in the folder that holds `my-site`.
+
+### From the template
 
 ```bash
-dotnet fluentcms apikey create --name site --class delivery --role Editor
+dotnet new install FluentCMS.Templates@1.0.0
+dotnet new fluentcms -n BlogHost --sample blog
+cd BlogHost
+dotnet dev-certs https --trust
+dotnet run
 ```
 
-Then, in this folder:
+The host runs in the Development environment on `http://localhost:5080` and `https://localhost:5443`. The first start creates the database and the sample content.
+
+In a second terminal, in `BlogHost`, make the first administrator. The command asks for the password twice (at least 12 characters) and prints its log lines around the prompts.
+
+```bash
+dotnet tool restore
+dotnet fluentcms user create --email you@example.com --role "Super Admin" --no-build --environment Development
+```
+
+The admin is at `https://localhost:5443/admin/`.
+
+### From the Docker image
+
+The released image runs in the Production environment and listens on plain HTTP. In Production a webhook to a local `http` address is refused; [A local target](#a-local-target) has the local-only settings. You can sign in to the admin only over HTTPS, so this set-up gives the host the ASP.NET Core development certificate. It is for trying the starter on your machine; see [Run with Docker](https://github.com/fluentcms/FluentCMS/blob/main/docs/docker.md) for production.
+
+In a new folder, export the certificate and choose a password for the file:
+
+```bash
+dotnet dev-certs https --trust
+dotnet dev-certs https --export-path fluentcms-cert.pfx --password <password>
+```
+
+On Linux, the container's user must be able to read the file (`chmod 644 fluentcms-cert.pfx`).
+
+Put the same password in a file `.env` in that folder:
+
+```ini
+CERT_PASSWORD=<password>
+```
+
+Add a `compose.yaml` beside it:
+
+```yaml
+services:
+  cms:
+    image: ghcr.io/fluentcms/fluentcms:1.0.0
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8443:8443"
+    environment:
+      FLUENTCMS_SAMPLE: blog
+      FluentCms__Media__Local__Root: /data/media
+      FluentCms__PublicOrigin: https://localhost:8443
+      FluentCms__Security__AllowGeneratedSigningKey: "true"
+      FluentCms__Security__AllowUnencryptedKeyRing: "true"
+      FluentCms__Admin__PreviewOrigins__0: http://localhost:5100
+      Logging__Console__LogToStandardErrorThreshold: Trace
+      ASPNETCORE_HTTPS_PORTS: "8443"
+      ASPNETCORE_Kestrel__Certificates__Default__Path: /certs/https.pfx
+      ASPNETCORE_Kestrel__Certificates__Default__Password: ${CERT_PASSWORD:?set it in .env}
+    volumes:
+      - fluentcms-data:/data
+      - ./fluentcms-cert.pfx:/certs/https.pfx:ro
+volumes:
+  fluentcms-data:
+```
+
+```bash
+docker compose up -d
+```
+
+Once `docker compose ps` shows the host as healthy, run:
+
+```bash
+docker compose run --rm cms fluentcms user create --email you@example.com --role "Super Admin"
+```
+
+It makes the first administrator and asks for the password twice (at least 12 characters). The host is on `http://localhost:8080`, and the admin on `https://localhost:8443/admin/`.
+
+#### Where the Docker path differs
+
+| | Template host | Docker image |
+| --- | --- | --- |
+| Environment | Development | Production |
+| Host and admin | `http://localhost:5080`, `https://localhost:5443/admin/` | `http://localhost:8080`, `https://localhost:8443/admin/` |
+| Settings | `appsettings.Development.json` | environment variables in `compose.yaml` |
+| The `fluentcms` tool | `dotnet fluentcms …` in the project | `docker compose run --rm cms fluentcms …` |
+| Type generation | from the project (`--project`) or the running host (`--url`) | from the running host (`--url`) |
+| Webhook to a site on your machine | with [one setting](#a-local-target) | [only with local-only settings](#a-local-target) |
+
+`FluentCms__Media__Local__Root` puts uploaded files on the `/data` volume, beside the database. Without it they stay in the container and are lost when Docker recreates it, for example after a change to `compose.yaml`.
+
+A setting of the host is an environment variable here, with `__` between the parts of its name: `FluentCms:Admin:PreviewOrigins:0` is `FluentCms__Admin__PreviewOrigins__0`. The template host takes the same settings from `appsettings.Development.json`. After a change to `compose.yaml`, run `docker compose up -d` again.
+
+## Delivery key and configuration
+
+The site reads the host with a key of the class `delivery`. Its role needs `content.article.read`, `content.author.read` and `content.tag.read`; the `Editor` role of a new host has them.
+
+Template host, in `BlogHost`:
+
+```bash
+dotnet fluentcms apikey create --name site --class delivery --role Editor --no-build --environment Development
+```
+
+Docker, in the folder of `compose.yaml`:
+
+```bash
+docker compose run --rm -T cms fluentcms apikey create --name site --class delivery --role Editor
+```
+
+The key is shown once, on a line of its own that starts with `fcms_dk_`.
+
+The site has four settings, in the section `FluentCms`:
+
+| Setting | Environment variable | Template host | Docker image | Use |
+| --- | --- | --- | --- | --- |
+| `FluentCms:Url` | `FluentCms__Url` | `http://localhost:5080` | `http://localhost:8080` | the host's origin |
+| `FluentCms:Key` | `FluentCms__Key` | `<key>` | `<key>` | the delivery key |
+| `FluentCms:WebhookSecret` | `FluentCms__WebhookSecret` | `<secret>` | `<secret>` | the [webhook](#webhook)'s signing secret; empty until you add one |
+| `FluentCms:AdminOrigin` | `FluentCms__AdminOrigin` | `https://localhost:5443` | `https://localhost:8443` | the admin's origin, for [preview](#preview) |
+
+`FluentCms:Url` and `FluentCms:Key` are required; the site does not start without them. On your machine, keep the settings in [user secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets), which are outside the project folder. Never put the key or the webhook secret in `appsettings.json`. In the site folder, for a template host:
 
 ```bash
 dotnet user-secrets set FluentCms:Url http://localhost:5080
 dotnet user-secrets set FluentCms:Key <key>
+dotnet user-secrets set FluentCms:AdminOrigin https://localhost:5443
+```
+
+For the Docker image:
+
+```bash
+dotnet user-secrets set FluentCms:Url http://localhost:8080
+dotnet user-secrets set FluentCms:Key <key>
+dotnet user-secrets set FluentCms:AdminOrigin https://localhost:8443
+```
+
+Restart the site after a change of a setting. Every copy of this starter has the same `UserSecretsId` in `Site.csproj`, so two copies on one machine share these values; change the id in the second one.
+
+## Run the site
+
+Leave the host running. In another terminal, in the site folder:
+
+```bash
 dotnet run
 ```
 
-The site is on `http://localhost:5100`. Without `FluentCms:Url` or `FluentCms:Key` it stops at start with a message that names the missing setting.
+Open `http://localhost:5100`. It redirects to `/en/articles`, the list of the sample's articles, ten to a page. Open an article, and switch to `fr` with the language links. Images load in the visitor's browser from `FluentCms:Url`; private media is not shown.
 
-## Settings
+The list and article pages are in the ASP.NET Core output cache for one hour, so a change on the host shows later, or at once with a [webhook](#webhook). The cache entries are tagged `article`, `author`, `tag` and, on an article page, `article:<id>`.
 
-| Setting | Environment variable | Use |
-| --- | --- | --- |
-| `FluentCms:Url` | `FluentCms__Url` | origin of the FluentCMS host |
-| `FluentCms:Key` | `FluentCms__Key` | key of the class `delivery` |
-| `FluentCms:WebhookSecret` | `FluentCms__WebhookSecret` | signing secret of the webhook |
-| `FluentCms:AdminOrigin` | `FluentCms__AdminOrigin` | origin of the admin, for preview |
+The build makes the stylesheet: it writes `wwwroot/app.css` from `Styles/app.css`, minified in Release. It uses the standalone CLI of Tailwind CSS. The first build downloads the CLI from its GitHub release into `.tailwind/` and checks its SHA-256; later builds work offline. Tailwind reads class names from `Components/` only. Windows on Arm runs the x64 build of the CLI, and musl Linux gets the musl builds. The site was built on Windows on Arm, Linux x64 and Linux arm64; macOS and musl Linux were not tried. `dotnet build` needs no host and no settings.
 
-Keep the key and the webhook secret out of `appsettings.json`: in development in user secrets, elsewhere in the environment. Nothing the browser downloads holds them.
+## Preview
 
-## Generated classes
+A draft of an article shows on the site inside the admin's preview pane. Set two things on the host and one on the site.
 
-`Cms/` holds the classes that `dotnet fluentcms generate csharp` writes from the host's schema, one per content type, component and block, with their typed filters and sorts. Do not edit them; generate them again after each change of the content types. The tool is pinned in `.config/dotnet-tools.json`:
+1. The host's preview origin, the origin the admin may frame. The Docker set-up above has it. For the template host, add this `FluentCms` object to `BlogHost/appsettings.Development.json`, beside `Logging`. Then stop the host with Ctrl+C and run `dotnet run` again:
+
+   ```json
+   "FluentCms": {
+     "Admin": {
+       "PreviewOrigins": ["http://localhost:5100"]
+     }
+   }
+   ```
+
+2. The preview template of `article`. Sign in to the admin with the administrator you made, open Settings, Site settings, Preview, put this JSON in Templates and save:
+
+   ```json
+   { "article": "http://localhost:5100/api/preview?token={token}&id={id}&locale={locale}&slug={slug}" }
+   ```
+
+   The admin may show `&` as `\u0026`, which is the same value. For a deployed site, use `https://<site>` in place of `http://localhost:5100`.
+
+3. `FluentCms:AdminOrigin` on the site, which you set above: the admin's origin, `http` or `https`, in lowercase, with no default port and no path. When the value is not an origin, the site logs a warning at start, no other origin may frame it and the preview sends no messages.
+
+Then, with the host and the site running, open an article in the admin and press Preview. Reload the admin first if the button is not there. The pane shows the draft with a banner, and a save refreshes it. The "Published page" switch shows the published page; the admin then says that the page does not answer the preview, which is expected. "Exit preview" in the banner leaves the preview and goes to the published article, or to the list when there is none. On an article page other than the draft's, a banner offers "Open the draft". The list pages show published content.
+
+The preview keeps one cookie, `fluentcms_preview`, which is `HttpOnly; Secure; SameSite=None; Partitioned` and lives as long as the token, at most 24 hours. The admin is served over HTTPS only, so the frame is cross-site even on your machine. This was tried in Chromium-based browsers on Windows, with the site on `http://localhost`. Firefox, Safari, a browser that blocks third-party cookies and a deployed cross-site frame over HTTPS were not tried. A site on plain HTTP under a host name other than `localhost` cannot be previewed.
+
+Limits to know about:
+
+- A request with a cookie of that name skips the page cache, even when its value is worthless. It shows no draft without a token the host accepts, but it can cost a read of the host.
+- The token is in the query of the preview link. ASP.NET Core's request log records it at the `Information` level, and so does a proxy's access log. The shipped `appsettings.json` keeps `Microsoft.AspNetCore` at `Warning`; keep it there, and redact the query in a proxy's logs.
+- The exit link and the published view are plain `GET` links, so another site can end a visitor's preview. It can do nothing else with them.
+
+## Webhook
+
+A webhook tells the site that content changed. Its target is `/api/revalidate`.
+
+Which events to subscribe to depends on the host's output cache (`FluentCms:Delivery:Cache:OutputCache`):
+
+- **On, the default:** subscribe to `cache.invalidated` only. The host sends it after it has cleared its own cache. In FluentCMS 1.0.0 a content event can arrive before that, and the site then caches the old page for up to an hour ([fluentcms/FluentCMS#4104](https://github.com/fluentcms/FluentCMS/issues/4104)).
+- **Off:** no `cache.invalidated` is sent, so subscribe to the content events, such as `content.published`, `content.unpublished`, `content.trashed`, `content.restored` and `content.purged`.
+
+A change of the site's settings, locales or roles names no content type, so the site ignores it. Such a change shows when the cache lifetime ends (`PageCache.Lifetime`, one hour). Pages are not tagged with their images, so a change of a media file can show only then too. If a page is being rendered when a delivery arrives, the old page can stay cached until the lifetime ends.
+
+### A local target
+
+A loopback or private address is refused in every environment unless `FluentCms:Webhooks:AllowPrivateNetworks` is on. The template host runs in Development, where an `http` target is allowed. Add `Webhooks` to the `FluentCms` object in `BlogHost/appsettings.Development.json`, then stop the host and run it again:
+
+```json
+"FluentCms": {
+  "Admin": {
+    "PreviewOrigins": ["http://localhost:5100"]
+  },
+  "Webhooks": { "AllowPrivateNetworks": true }
+}
+```
+
+Leave it off unless every receiver of the host's webhooks is in your own network.
+
+The Docker image runs in Production. There the target must use `https`, so an `http` address is refused with `FCMS1561`. Inside the container, `localhost` is the container itself, and the name of your machine there is `host.docker.internal`. That address is private, so it needs `AllowPrivateNetworks` too, and `http` needs Development.
+
+For local use only, change the `cms` service in `compose.yaml`. Add the two `environment` values below to the ones it has, and `extra_hosts` at the level of `image`. Then run `docker compose up -d` again.
+
+```yaml
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      FluentCms__Webhooks__AllowPrivateNetworks: "true"
+    # Linux only; Docker Desktop on Windows and macOS knows the name
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+```
+
+With Docker Desktop on Windows, the site can keep listening on `localhost`. With Docker Engine on Linux the request comes in on another address, so the site must listen beyond `localhost`, which also shows it to your network:
+
+```bash
+dotnet run -- --urls http://0.0.0.0:5100
+```
+
+Docker Engine on Linux was not tried ([#12](https://github.com/fluentcms/starter-blazor/issues/12)).
+
+Do not keep these lines on a deployed host. Keep it in Production, with `AllowPrivateNetworks` off and a public `https` target, such as `https://<site>/api/revalidate`.
+
+### Add it
+
+1. In the admin, open Settings, Webhooks, and choose "New webhook".
+2. Give it a name. As the address, enter `http://localhost:5100/api/revalidate` for the template host, `http://host.docker.internal:5100/api/revalidate` for the Docker image set up as in [A local target](#a-local-target), or `https://<site>/api/revalidate`. The field's hint says `https`; a host in Development accepts `http`.
+3. Under Events, select "Cache invalidated" (`cache.invalidated`), then "Create the webhook".
+4. The host shows the signing secret once, with buttons to show and copy it. In the site folder, stop the site with Ctrl+C, set the secret and run `dotnet run` again, with the same `--urls` if you used one:
+
+   ```bash
+   dotnet user-secrets set FluentCms:WebhookSecret <secret>
+   dotnet run
+   ```
+
+5. Press "Send a ping", then "Refresh". The list of deliveries should say "Delivered", with the answer 200.
+
+Now change an article and publish it: the site shows the change on the next request.
+
+| Answer in the delivery log | Meaning |
+| --- | --- |
+| 200 | handled, or an event the site ignores |
+| 400 | a body the site could not read, or a signed body it cannot use |
+| 401 | missing, wrong or stale signature: check the secret, and the clocks of both machines |
+| 413 | body over 1 MiB |
+| 500 | `FluentCms:WebhookSecret` is not set on the site |
+
+The endpoint checks the signature over the raw body before it reads it as JSON, and refuses a signature whose time is more than five minutes from the site's clock. Evicting twice does no harm, so the endpoint is idempotent and keeps no store of `X-FluentCMS-Delivery` ids.
+
+## Your own content types
+
+`Cms/` holds the classes of the Blog sample's schema: one per content type, component and block, with their typed filters and sorts. Do not edit them; generate your host's classes with the `fluentcms` tool, which `.config/dotnet-tools.json` pins. In the site folder:
 
 ```bash
 dotnet tool restore
 ```
 
-From a host project on this machine:
+From a template host project beside the site folder, whether the host runs or not:
 
 ```bash
-dotnet fluentcms generate csharp --namespace Site.Cms --output Cms --project <host project folder>
+dotnet fluentcms generate csharp --namespace Site.Cms --output Cms --project ../BlogHost
 ```
 
-From a running host, with a management key in `FLUENTCMS_TOKEN`:
+Or from a running host, with a key of the class `management`. Use this way for the Docker image. Template host, in `BlogHost`:
 
 ```bash
-FLUENTCMS_TOKEN=<management key> dotnet fluentcms generate csharp --namespace Site.Cms --output Cms --url <host origin>
+dotnet fluentcms apikey create --name types --class management --role "Super Admin" --no-build --environment Development
 ```
 
-Add `--check` to fail on a stale file without writing.
+Docker, in the folder of `compose.yaml`:
 
-## Build
+```bash
+docker compose run --rm -T cms fluentcms apikey create --name types --class management --role "Super Admin"
+```
+
+Then, in the site folder. `<host origin>` is `http://localhost:5080` for the template host and `http://localhost:8080` for the Docker image:
+
+```powershell
+$env:FLUENTCMS_TOKEN = "<management key>"
+dotnet fluentcms generate csharp --namespace Site.Cms --output Cms --url <host origin>
+```
+
+```bash
+export FLUENTCMS_TOKEN=<management key>
+dotnet fluentcms generate csharp --namespace Site.Cms --output Cms --url <host origin>
+```
+
+With `--check`, nothing changes, and the command fails when a file is stale.
+
+The article pages use the classes of the Blog sample. With a schema that has no such types, replace those pages, or the build fails.
+
+To show a type of your own:
+
+1. Set the site's locales in `Infrastructure/Locales.cs`. A delivery key cannot read them from the host.
+2. Add the pages in `Components/Pages/`, with `@attribute [OutputCache(PolicyName = PageCache.Policy)]` to cache them. A cached page must not use `[StreamRendering]`.
+3. Add its reads as `Articles/ArticleReader.cs` does, and register your class in `Program.cs`. Each read calls `PageCache.AddTags` with `CacheTags.TypeTag` for every type it returns or populates, and with `CacheTags.EntryTag` for the entry a page shows. The webhook can only reach a tagged page.
+4. In the admin, under Administration, Roles, give the key's role `content.<type>.read`.
+
+Draft preview is written for `article` only.
+
+## Deploy
+
+```bash
+dotnet publish -c Release
+```
+
+Copy the folder `bin/Release/net10.0/publish` to the server, which needs the ASP.NET Core 10 runtime, and run the site from inside that folder with the settings as environment variables:
+
+```powershell
+$env:ASPNETCORE_URLS = "http://localhost:5100"
+$env:FluentCms__Url = "https://<host>"
+$env:FluentCms__Key = "<key>"
+$env:FluentCms__WebhookSecret = "<secret>"
+$env:FluentCms__AdminOrigin = "https://<admin host>"
+dotnet Site.dll
+```
+
+```bash
+export ASPNETCORE_URLS=http://localhost:5100
+export FluentCms__Url=https://<host>
+export FluentCms__Key=<key>
+export FluentCms__WebhookSecret=<secret>
+export FluentCms__AdminOrigin=https://<admin host>
+dotnet Site.dll
+```
+
+Without `ASPNETCORE_URLS` the published site listens on `http://localhost:5000`. A published site does not read user secrets. The build needs no FluentCMS host.
+
+- The site speaks plain HTTP here and does not redirect to HTTPS: put it behind a proxy that ends TLS. A deployment behind a proxy or IIS was not tried.
+- The site expects to be at the root of its address, not under a path.
+- For webhooks, the host must reach the site over `https`.
+- For preview, the admin must be able to frame the site: set the preview template, the preview origin and `FluentCms:AdminOrigin` to the deployed addresses.
+- The visitor's browser loads images from `FluentCms:Url`, so that address must be public.
+- The output cache is in the memory of one instance. A webhook delivery reaches one instance, so the others keep their old pages. Several instances need a shared output cache store (`IOutputCacheStore`, see [output caching](https://learn.microsoft.com/aspnet/core/performance/caching/output)), which this starter does not configure.
+
+## Versions and updates
+
+- Every package is pinned to an exact version in `Directory.Packages.props`, and `packages.lock.json` is committed.
+- The `fluentcms` tool is pinned in `.config/dotnet-tools.json`.
+- `global.json` asks for the .NET SDK 10.0.100 or a later 10.0 one.
+- The Tailwind version and the SHA-256 of each platform's CLI are in `build/Tailwind.targets`.
+- The GitHub actions are pinned by commit.
+
+Dependabot opens pull requests each week for the NuGet packages, the .NET SDK and the GitHub actions. CI runs these, and so can you:
 
 ```bash
 dotnet restore --locked-mode
@@ -70,7 +389,36 @@ dotnet format --verify-no-changes
 dotnet build -c Release -warnaserror
 ```
 
-Every package, tool and action is pinned to an exact version, and `packages.lock.json` is committed. The Tailwind version and the SHA-256 of each platform's CLI are in `build/Tailwind.targets`; `Styles/app.css` is the source, and the build writes `wwwroot/app.css` from it, minified in Release.
+Keep `FluentCMS.Client` and the tool at the version of your host: merge an update of them from Dependabot only once your host has that version. To move them, change the version in `Directory.Packages.props`, then update the tool and the lock file, commit, and generate `Cms/` again:
+
+```bash
+dotnet tool update fluentcms.cli --version <version>
+dotnet restore --force-evaluate
+```
+
+Dependabot does not see the Tailwind CLI. To move it, set `TailwindVersion` in `build/Tailwind.targets` and replace every `TailwindSha256` with the value from the `sha256sums.txt` of that release:
+
+```powershell
+curl.exe -sL https://github.com/tailwindlabs/tailwindcss/releases/download/v<version>/sha256sums.txt
+```
+
+```bash
+curl -sL https://github.com/tailwindlabs/tailwindcss/releases/download/v<version>/sha256sums.txt
+```
+
+## Troubleshooting
+
+**Port 5100 is taken.** The site stops with `Failed to bind to address http://127.0.0.1:5100: address already in use.` Choose another port, and use it in the preview origin, the preview template and the webhook's address:
+
+```bash
+dotnet run -- --urls http://localhost:5101
+```
+
+**The site stops at start with `The setting FluentCms:Url is missing or invalid`, or the same for `FluentCms:Key`.** Set the named setting in user secrets or in its environment variable. User secrets are read in the Development environment only, which `dotnet run` uses.
+
+**Creating the webhook fails with "The address is not a public one, and the server does not deliver to private networks" (`FCMS1562`).** `AllowPrivateNetworks` is off, or the host was not restarted after you set it.
+
+**Creating the webhook fails with "Enter an absolute https address" (`FCMS1561`).** The host is not in Development, so the address must use `https`. For the Docker image, see [A local target](#a-local-target).
 
 ## License
 
