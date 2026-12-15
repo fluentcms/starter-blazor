@@ -2,7 +2,7 @@
 
 The official Blazor frontend starter for [FluentCMS](https://github.com/fluentcms/FluentCMS), a headless CMS for .NET. It is a Blazor Web App on .NET 10 with static server-side rendering only, reads content through the Delivery API with [`FluentCMS.Client`](https://www.nuget.org/packages/FluentCMS.Client), and uses Tailwind CSS v4. It shows the articles of the Blog sample: a paged list and an article page in `en` and `fr`, a draft preview inside the FluentCMS admin, and cache eviction by webhook.
 
-To get it, choose "Use this template" on GitHub and clone your new repository, or clone this one:
+To get it, choose "Use this template" on GitHub and clone your new repository, or clone the starter itself:
 
 ```bash
 git clone https://github.com/fluentcms/starter-blazor my-site
@@ -146,7 +146,11 @@ The site has four settings, in the section `FluentCms`:
 | `FluentCms:WebhookSecret` | `FluentCms__WebhookSecret` | `<secret>` | `<secret>` | the [webhook](#webhook)'s signing secret; empty until you add one |
 | `FluentCms:AdminOrigin` | `FluentCms__AdminOrigin` | `https://localhost:5443` | `https://localhost:8443` | the admin's origin, for [preview](#preview) |
 
-`FluentCms:Url` and `FluentCms:Key` are required; the site does not start without them. On your machine, keep the settings in [user secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets), which are outside the project folder. Never put the key or the webhook secret in `appsettings.json`. In the site folder, for a template host:
+`FluentCms:Url` and `FluentCms:Key` are required; the site does not start without them. On your machine, keep the settings in [user secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets), which are outside the project folder. Never put the key or the webhook secret in `appsettings.json`.
+
+Every copy of this starter, and every repository made from it, has the same `UserSecretsId` in `Site.csproj`, so two copies on one machine share these values. If you have another copy, change the id before you run the commands below, or they overwrite its values.
+
+In the site folder, for a template host:
 
 ```bash
 dotnet user-secrets set FluentCms:Url http://localhost:5080
@@ -162,7 +166,7 @@ dotnet user-secrets set FluentCms:Key <key>
 dotnet user-secrets set FluentCms:AdminOrigin https://localhost:8443
 ```
 
-Restart the site after a change of a setting. Every copy of this starter has the same `UserSecretsId` in `Site.csproj`, so two copies on one machine share these values; change the id in the second one.
+Restart the site after a change of a setting.
 
 ## Run the site
 
