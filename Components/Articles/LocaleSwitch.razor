@@ -1,0 +1,23 @@
+@* Slugs holds the slug of the shown article per locale; a locale without one links to its list. *@
+<nav aria-label="Language" class="mb-8 flex justify-end gap-3 text-sm uppercase">
+    @foreach (var locale in Locales.All)
+    {
+        if (locale == Current)
+        {
+            <span aria-current="true" class="font-semibold">@locale</span>
+        }
+        else
+        {
+            var href = Slugs?.GetValueOrDefault(locale) is { } slug ? ArticlePaths.Article(locale, slug) : ArticlePaths.List(locale);
+            <a href="@href" hreflang="@locale" class="text-blue-700 underline">@locale</a>
+        }
+    }
+</nav>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Current { get; set; } = "";
+
+    [Parameter]
+    public IReadOnlyDictionary<string, string>? Slugs { get; set; }
+}

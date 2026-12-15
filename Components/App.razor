@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="@Lang">
 
 <head>
     <meta charset="utf-8" />
@@ -18,3 +18,11 @@
 </body>
 
 </html>
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    // The locale of the route, such as fr in /fr/articles; the default for a page without one.
+    private string Lang => HttpContext.GetRouteValue("locale") is string locale && Locales.IsLocale(locale) ? locale : Locales.Default;
+}

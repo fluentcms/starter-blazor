@@ -1,0 +1,21 @@
+@* A block of a type this code does not know is left out. *@
+@foreach (var block in Blocks ?? [])
+{
+    switch (block)
+    {
+        case HeroBlock hero:
+            <section><HeroSection Block="hero" /></section>
+            break;
+        case QuoteBlock quote:
+            <section><QuoteSection Block="quote" /></section>
+            break;
+        case GalleryBlock gallery:
+            <section><GallerySection Block="gallery" /></section>
+            break;
+    }
+}
+
+@code {
+    [Parameter]
+    public IReadOnlyList<Block>? Blocks { get; set; }
+}

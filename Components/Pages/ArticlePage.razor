@@ -1,0 +1,38 @@
+@page "/{Locale}/articles/{Slug}"
+@attribute [OutputCache(PolicyName = PageCache.Policy)]
+@inject ArticleReader Reader
+@inject NavigationManager Navigation
+
+@if (read is not null)
+{
+    <LocaleSwitch Current="@Locale" Slugs="read.Alternates" />
+    <ArticleView Article="read.Article" Images="read.Images" Locale="@Locale" />
+}
+
+@code {
+    [Parameter]
+    public string Locale { get; set; } = "";
+
+    [Parameter]
+    public string Slug { get; set; } = "";
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    private ArticleRead? read;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Locales.IsLocale(Locale))
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        read = await Reader.GetAsync(Locale, Slug, HttpContext.RequestAborted);
+        if (read is null)
+        {
+            Navigation.NotFound();
+        }
+    }
+}

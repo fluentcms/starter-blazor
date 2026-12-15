@@ -1,0 +1,11 @@
+@using System.Globalization
+
+<time datetime="@Value.UtcDateTime.ToString("O", CultureInfo.InvariantCulture)">@Value.UtcDateTime.ToString("D", CultureInfo.GetCultureInfo(Locale))</time>
+
+@code {
+    [Parameter, EditorRequired]
+    public DateTimeOffset Value { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Locale { get; set; } = "";
+}

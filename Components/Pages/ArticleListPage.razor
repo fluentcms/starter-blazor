@@ -1,0 +1,94 @@
+@page "/{Locale}/articles"
+@page "/{Locale}/articles/page/{Page:int}"
+@attribute [OutputCache(PolicyName = PageCache.Policy)]
+@inject ArticleReader Reader
+@inject CmsMedia Media
+@inject NavigationManager Navigation
+
+@if (list is not null)
+{
+    <PageTitle>Articles</PageTitle>
+
+    <LocaleSwitch Current="@Locale" />
+    <h1 class="mb-8 text-3xl font-semibold tracking-tight">Articles</h1>
+    @if (list.Items.Count == 0)
+    {
+        <p>No articles yet.</p>
+    }
+    <ul class="space-y-6">
+        @foreach (var article in list.Items)
+        {
+            <li @key="article.Id" class="flex gap-4">
+                @if (Media.ToImage(article.Hero) is { } hero)
+                {
+                    <CmsImg Image="hero" Alt="" Class="h-16 w-28 shrink-0 rounded object-cover" />
+                }
+                <div class="space-y-2">
+                    <h2 class="text-lg font-semibold">
+                        @if (!string.IsNullOrEmpty(article.Slug))
+                        {
+                            <a href="@ArticlePaths.Article(Locale, article.Slug)" class="hover:underline">@(article.Title ?? article.Slug)</a>
+                        }
+                        else
+                        {
+                            @article.Title
+                        }
+                    </h2>
+                    <Byline Author="article.Author?.Entry" PublishedOn="article.PublishedOn" Locale="@Locale" />
+                    <TagList Tags="article.Tags" />
+                </div>
+            </li>
+        }
+    </ul>
+    @if (list.Items.Count > 0 && (CurrentPage > 1 || list.HasNext))
+    {
+        <nav aria-label="Pagination" class="mt-10 flex justify-between">
+            @if (CurrentPage > 1)
+            {
+                <a href="@ArticlePaths.List(Locale, CurrentPage - 1)" rel="prev" class="text-blue-700 underline">Previous</a>
+            }
+            else
+            {
+                <span></span>
+            }
+            @if (list.HasNext)
+            {
+                <a href="@ArticlePaths.List(Locale, CurrentPage + 1)" rel="next" class="text-blue-700 underline">Next</a>
+            }
+        </nav>
+    }
+}
+
+@code {
+    [Parameter]
+    public string Locale { get; set; } = "";
+
+    // Set by the second route only; its first page is the first route.
+    [Parameter]
+    public int? Page { get; set; }
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    private ArticleList? list;
+
+    private int CurrentPage => Page ?? 1;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Locales.IsLocale(Locale) || Page < 2)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        var read = await Reader.ListAsync(Locale, CurrentPage, HttpContext.RequestAborted);
+        if (read.Items.Count == 0 && CurrentPage > 1)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        list = read;
+    }
+}
