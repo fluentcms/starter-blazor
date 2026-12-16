@@ -220,13 +220,33 @@ A draft of an article shows on the site inside the admin's preview pane. Set two
 
 Then, with the host and the site running, open an article in the admin and press Preview. Reload the admin first if the button is not there. The pane shows the draft with a banner, and a save refreshes it. The "Published page" switch shows the published page; the admin then says that the page does not answer the preview, which is expected. "Exit preview" in the banner leaves the preview and goes to the published article, or to the list when there is none. An article page other than the draft's shows only a banner, which offers "Open the draft". The list pages show published content.
 
-The preview keeps one cookie, `fluentcms_preview`, which is `HttpOnly; Secure; SameSite=None; Partitioned` and lives as long as the token, at most 24 hours. A token from the admin lasts 10 minutes by default (`FluentCms:PreviewTokens:DefaultLifetime` on the host); after that the banner says that the preview has expired, and Preview in the admin opens a new one. The admin is served over HTTPS only, so the frame is cross-site even on your machine. This was tried in Chromium-based browsers on Windows, with the site on `http://localhost`. Firefox, Safari, a browser that blocks third-party cookies and a deployed cross-site frame over HTTPS were not tried. A site on plain HTTP under a host name other than `localhost` cannot be previewed.
+The preview keeps one cookie, `fluentcms_preview`, which is `HttpOnly; Secure; SameSite=None; Partitioned` and lives as long as the token, at most 24 hours. A token from the admin lasts 10 minutes by default (`FluentCms:PreviewTokens:DefaultLifetime` on the host); after that the banner says that the preview has expired, and Preview in the admin opens a new one. Whether a browser keeps it in the admin's frame is in [Browsers](#browsers). A site on plain HTTP under a host name other than `localhost` or a name under `.localhost` cannot be previewed.
 
 Limits to know about:
 
 - A request with a cookie of that name skips the page cache, even when its value is worthless. It shows no draft without a token the host accepts, but it can cost a read of the host.
 - The token is in the query of the preview link. ASP.NET Core's request log records it at the `Information` level, and so does a proxy's access log. The shipped `appsettings.json` keeps `Microsoft.AspNetCore` at `Warning`; keep it there, and redact the query in a proxy's logs.
 - The exit link and the published view are plain `GET` links, so another site can end a visitor's preview. It can do nothing else with them.
+
+### Browsers
+
+The admin is served over HTTPS only and frames the site. The steps above were run on Windows 11 on Arm with a template host and the site on plain HTTP, once as `http://localhost:5100` and once as `http://site.localhost:5100`. Chrome counts the frame as cross-site under both names, and Firefox only under the second.
+
+| Browser | `http://localhost:5100` | `http://site.localhost:5100` |
+| --- | --- | --- |
+| Chrome 159 | works | works |
+| Chrome 159, third-party cookies blocked | works | works |
+| Firefox 157, Enhanced Tracking Protection on Standard | works | works |
+| Firefox 157, Enhanced Tracking Protection on Strict | works | works |
+| Firefox 157, blocking "All cross-site cookies" (Custom) | works | does not work |
+| WebKit 27.2 | does not work | does not work |
+
+Firefox and WebKit were Playwright's builds, with Firefox's settings set as preferences. Playwright's WebKit for Windows is not Safari. Safari and a deployed cross-site frame were not tried.
+
+Where preview does not work:
+
+- **Firefox, blocking all cross-site cookies.** It refuses the preview cookie, also as a partitioned one. The pane shows the published page without the banner, or "Page not found" for an article that was never published. Set Enhanced Tracking Protection to Standard or Strict, or preview in another browser.
+- **WebKit.** It blocks a plain-HTTP frame in the admin as mixed content, so the pane stays empty. Serve the site over HTTPS. The steps worked in the same build with the site on HTTPS behind a self-signed certificate, but that build does not block third-party cookies.
 
 ## Webhook
 
