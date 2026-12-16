@@ -227,23 +227,26 @@ Limits to know about:
 
 ### Browsers
 
-The admin is served over HTTPS only and frames the site. The steps above were run on Windows 11 on Arm with a template host and the site on plain HTTP, once as `http://localhost:5100` and once as `http://site.localhost:5100`. Chrome counts the frame as cross-site under both names, and Firefox only under the second.
+The admin is served over HTTPS only and frames the site. The steps above were run on Windows 11 on Arm with the site in three places:
 
-| Browser | `http://localhost:5100` | `http://site.localhost:5100` |
-| --- | --- | --- |
-| Chrome 159 | works | works |
-| Chrome 159, third-party cookies blocked | works | works |
-| Firefox 157, Enhanced Tracking Protection on Standard | works | works |
-| Firefox 157, Enhanced Tracking Protection on Strict | works | works |
-| Firefox 157, blocking "All cross-site cookies" (Custom) | works | does not work |
-| WebKit 27.2 | does not work | does not work |
+- `http://localhost:5100` and `http://site.localhost:5100`, with a template host. Chrome counts the frame as cross-site under both names, and Firefox only under the second.
+- A public `https` address, on another site than the admin: the published site behind a Cloudflare quick tunnel, with the Docker image.
 
-Firefox and WebKit were Playwright's builds, with Firefox's settings set as preferences. Playwright's WebKit for Windows is not Safari. Safari and a deployed cross-site frame were not tried.
+| Browser | `http://localhost:5100` | `http://site.localhost:5100` | Public `https` |
+| --- | --- | --- | --- |
+| Chrome 159 | works | works | works |
+| Chrome 159, third-party cookies blocked | works | works | works |
+| Firefox 157, Enhanced Tracking Protection on Standard | works | works | works |
+| Firefox 157, Enhanced Tracking Protection on Strict | works | works | works |
+| Firefox 157, blocking "All cross-site cookies" (Custom) | works | does not work | does not work |
+| WebKit 27.2 | does not work | does not work | does not work |
+
+Firefox and WebKit were Playwright's builds, with Firefox's settings set as preferences. Playwright's WebKit for Windows is not Safari. Safari and a site deployed on a server were not tried.
 
 Where preview does not work:
 
 - **Firefox, blocking all cross-site cookies.** It refuses the preview cookie, also as a partitioned one. The pane shows the published page without the banner, or "Page not found" for an article that was never published. Set Enhanced Tracking Protection to Standard or Strict, or preview in another browser.
-- **WebKit.** It blocks a plain-HTTP frame in the admin as mixed content, so the pane stays empty. Serve the site over HTTPS. The steps worked in the same build with the site on HTTPS behind a self-signed certificate, but that build does not block third-party cookies.
+- **WebKit.** It blocks a plain-HTTP frame in the admin as mixed content, so the pane stays empty: serve the site over HTTPS. On the public `https` address it refused the preview cookie, so the pane showed the published page without the banner. This build takes a cookie in another site's frame only when the site already has a cookie of its own in the browser; with one there, the steps worked. Otherwise, preview in another browser.
 
 ## Webhook
 
@@ -292,7 +295,7 @@ dotnet run -- --urls http://0.0.0.0:5100
 
 This was tried with Docker Engine on Ubuntu 24.04 in WSL 2, on arm64.
 
-Do not keep these lines on a deployed host. Keep it in Production, with `AllowPrivateNetworks` off and a public `https` target, such as `https://<site>/api/revalidate`.
+Do not keep these lines on a deployed host. Keep it in Production, with `AllowPrivateNetworks` off and a public `https` target, such as `https://<site>/api/revalidate`. This was tried with the image above and the published site behind a Cloudflare quick tunnel.
 
 ### Add it
 
@@ -305,6 +308,8 @@ Do not keep these lines on a deployed host. Keep it in Production, with `AllowPr
    dotnet user-secrets set FluentCms:WebhookSecret <secret>
    dotnet run
    ```
+
+   A published site does not read user secrets: set `FluentCms__WebhookSecret` as in [Deploy](#deploy) and start it again.
 
 5. Press "Send a ping", then "Refresh". The list of deliveries should say "Delivered", with the answer 200.
 
@@ -399,7 +404,7 @@ dotnet Site.dll
 
 Without `ASPNETCORE_URLS` the published site listens on `http://localhost:5000`. A published site does not read user secrets. The build needs no FluentCMS host.
 
-- The site speaks plain HTTP here and does not redirect to HTTPS: put it behind a proxy that ends TLS. A deployment behind a proxy or IIS was not tried.
+- The site speaks plain HTTP here and does not redirect to HTTPS: put it behind a proxy that ends TLS. Webhooks and preview were tried with the published site behind a Cloudflare quick tunnel, which is such a proxy, on the machine of the host. A deployment on a server, or behind IIS, was not tried.
 - The site expects to be at the root of its address, not under a path.
 - For webhooks, the host must reach the site over `https`.
 - For preview, the admin must be able to frame the site: set the preview template, the preview origin and `FluentCms:AdminOrigin` to the deployed addresses.
