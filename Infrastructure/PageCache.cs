@@ -3,9 +3,10 @@ using Site.Preview;
 
 namespace Site.Infrastructure;
 
-// The output cache of the pages, in one place. A page opts in with [OutputCache(PolicyName = PageCache.Policy)]; the
-// tags of what it reads are added during the request by ArticleReader. A cached page must not use [StreamRendering]: a
-// streamed page answers 200 for a page not found and sets an antiforgery cookie, so it is never stored.
+// The output cache of the pages, in one place. A page opts in with [OutputCache(PolicyName = PageCache.Policy)]; it carries
+// CacheTags.AllPages, and the tags of what it reads are added during the request by ArticleReader. A cached page must not
+// use [StreamRendering]: a streamed page answers 200 for a page not found and sets an antiforgery cookie, so it is never
+// stored.
 public static class PageCache
 {
     public const string Policy = "Pages";
@@ -26,6 +27,7 @@ public static class PageCache
                 .Expire(Lifetime)
                 .SetVaryByQuery([])
                 .SetVaryByHost(false)
+                .Tag(CacheTags.AllPages)
                 .AddPolicy<PreviewBypass>());
         });
 
