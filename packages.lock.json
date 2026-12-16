@@ -4,9 +4,9 @@
     "net10.0": {
       "FluentCMS.Client": {
         "type": "Direct",
-        "requested": "[1.0.0, )",
-        "resolved": "1.0.0",
-        "contentHash": "ParfErsSxKiNLZR3DhkdOx94lHJr/jsv9+sGuxOLZkOQrd/cD6ZhPnRWa28RZX8QMO3PsESpHUxlU+wb811LKw=="
+        "requested": "[1.1.0, )",
+        "resolved": "1.1.0",
+        "contentHash": "DYFphlDU7mlEJDr9APpKRnc7t83rquIT6GjOYPcqk5g+NGekdQHuOrOYyvy0UflFZa+Vpw+/31kvQGWLbDQbCQ=="
       },
       "Microsoft.AspNetCore.App.Internal.Assets": {
         "type": "Direct",

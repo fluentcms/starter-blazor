@@ -43,7 +43,7 @@ dotnet fluentcms generate csharp --namespace Site.Cms --output Cms --url <host o
 
 - `Cms/` is generated. Never edit it; change the content types on the host and generate it again.
 - The delivery key and the webhook secret stay on the server. A preview token reaches the browser only in the preview link and in an `HttpOnly` cookie. Add nothing interactive without a reason, and never give interactive code a key.
-- Every cached page carries the tags of each content type it reads or populates (`CacheTags.cs`), or the webhook cannot reach it.
+- Every cached page carries the tags of each content type it reads or populates (`CacheTags.cs`), or the webhook cannot reach it. It is cached through the policy of `PageCache.cs`, which adds `*`, the tag that evicts every page.
 - A cached page must not use `[StreamRendering]`.
 - Nothing reads the host at build time: `dotnet build` must pass with no settings and no host.
 - The preview endpoint proves the token by reading the draft before it sets the cookie. A preview token is never sent together with the key, and the site's code never logs it.

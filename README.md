@@ -28,7 +28,7 @@ Take one of the two paths. Keep the host in a folder of its own, beside the site
 ### From the template
 
 ```bash
-dotnet new install FluentCMS.Templates@1.0.0
+dotnet new install FluentCMS.Templates@1.1.0
 dotnet new fluentcms -n BlogHost --sample blog
 cd BlogHost
 dotnet dev-certs https --trust
@@ -80,13 +80,12 @@ Add a `compose.yaml` beside it:
 ```yaml
 services:
   cms:
-    image: ghcr.io/fluentcms/fluentcms:1.0.0
+    image: ghcr.io/fluentcms/fluentcms:1.1.0
     ports:
       - "127.0.0.1:8080:8080"
       - "127.0.0.1:8443:8443"
     environment:
       FLUENTCMS_SAMPLE: blog
-      FluentCms__Media__Local__Root: /data/media
       FluentCms__PublicOrigin: https://localhost:8443
       FluentCms__Security__AllowGeneratedSigningKey: "true"
       FluentCms__Security__AllowUnencryptedKeyRing: "true"
@@ -124,8 +123,6 @@ It makes the first administrator and asks for the password twice (at least 12 ch
 | The `fluentcms` tool | `dotnet fluentcms …` in the project | `docker compose run --rm cms fluentcms …` |
 | Type generation | from the project (`--project`) or the running host (`--url`) | from the running host (`--url`) |
 | Webhook to a site on your machine | with [one setting](#a-local-target) | [only with local-only settings](#a-local-target) |
-
-`FluentCms__Media__Local__Root` puts uploaded files on the `/data` volume, beside the database. Without it they stay in the container and are lost when Docker recreates it, for example after a change to `compose.yaml`.
 
 A setting of the host is an environment variable here, with `__` between the parts of its name: `FluentCms:Admin:PreviewOrigins:0` is `FluentCms__Admin__PreviewOrigins__0`. The template host takes the same settings from `appsettings.Development.json`. After a change to `compose.yaml`, run `docker compose up -d` again.
 
@@ -190,7 +187,7 @@ Open `http://localhost:5100`. It redirects to `/en/articles`, the list of the sa
 
 The sample has two published articles in `en` and one in `fr`, so the list has one page until you publish more. The further pages are `/en/articles/page/2` and on, with "Previous" and "Next" links. A page past the last one, an unknown locale or slug, and any other address answer 404 with "Page not found". When the host does not answer, a page already in the cache is still served, without its images, and any other page answers 500 with "Something went wrong".
 
-The list and article pages are in the ASP.NET Core output cache for one hour, so a change on the host shows later, or at once with a [webhook](#webhook). The cache entries are tagged `article`, `author`, `tag` and, on an article page, `article:<id>`.
+The list and article pages are in the ASP.NET Core output cache for one hour, so a change on the host shows later, or at once with a [webhook](#webhook). The cache entries are tagged `*`, `article`, `author`, `tag` and, on an article page, `article:<id>`.
 
 The build makes the stylesheet: it writes `wwwroot/app.css` from `Styles/app.css`, minified in Release. It uses the standalone CLI of Tailwind CSS. The first build downloads the CLI from its GitHub release into `.tailwind/` and checks its SHA-256; later builds work offline. Tailwind reads class names from `Components/` only. Windows on Arm runs the x64 build of the CLI, and musl Linux gets the musl builds. The site was built on Windows on Arm, Linux x64, Linux arm64 and musl Linux (Alpine) on arm64; macOS and musl Linux on x64 were not tried. `dotnet build` needs no host and no settings.
 
@@ -254,10 +251,10 @@ A webhook tells the site that content changed. Its target is `/api/revalidate`.
 
 Which events to subscribe to depends on the host's output cache (`FluentCms:Delivery:Cache:OutputCache`):
 
-- **On, the default:** subscribe to `cache.invalidated` only. The host sends it after it has cleared its own cache. In FluentCMS 1.0.0 a content event can arrive before that, and the site then caches the old page for up to an hour ([fluentcms/FluentCMS#4104](https://github.com/fluentcms/FluentCMS/issues/4104)).
+- **On, the default:** subscribe to `cache.invalidated` only. The host sends it after it has cleared its own cache. In FluentCMS 1.0.0 a content event can arrive before that, and the site then caches the old page for up to an hour ([fluentcms/FluentCMS#4104](https://github.com/fluentcms/FluentCMS/issues/4104)). From 1.1.0 the host sends `content.published`, `content.unpublished`, `content.trashed` and `content.restored` only after it has cleared its cache for that change; `content.purged` does not wait. On a host with several instances and the in-memory output cache, only one instance's copies are cleared, and the others serve theirs for up to `FluentCms:Delivery:Cache:OutputCacheDuration`, one minute by default.
 - **Off:** no `cache.invalidated` is sent, so subscribe to the content events, such as `content.published`, `content.unpublished`, `content.trashed`, `content.restored` and `content.purged`.
 
-A change of the site's settings, locales or roles names no content type, so the site ignores it. Such a change shows when the cache lifetime ends (`PageCache.Lifetime`, one hour). Pages are not tagged with their images, so a change of a media file can show only then too. If a page is being rendered when a delivery arrives, the old page can stay cached until the lifetime ends.
+The site evicts the pages of each type that a `cache.invalidated` delivery names, in `data.types` or in a type tag of `data.tags`. Past 100 types it evicts every page, through the tag `*`. From FluentCMS 1.1.0, `data.types` names every content type for a change of the whole site, such as its name, and the types of the entries that named a deleted asset, so such a change shows on the next request. A 1.0.0 host does not send `data.types`, and there such a change shows when the cache lifetime ends (`PageCache.Lifetime`, one hour). Pages are not tagged with their images, so another change of a media file, such as a replaced file, can show only then too. If a page is being rendered when a delivery arrives, the old page can stay cached until the lifetime ends.
 
 ### A local target
 

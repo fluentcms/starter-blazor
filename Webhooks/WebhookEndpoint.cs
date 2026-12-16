@@ -94,20 +94,24 @@ public static partial class WebhookEndpoint
 
         if (payload.Event == "cache.invalidated")
         {
-            if (payload.Tags is null)
+            if (payload.Tags is null && payload.Types is null)
             {
-                return Error(StatusCodes.Status400BadRequest, "cache.invalidated without tags.");
+                return Error(StatusCodes.Status400BadRequest, "cache.invalidated without tags or types.");
             }
 
-            var types = payload.Tags
+            // Since 1.1.0 data.types names every type for a site's tag, which names none; a 1.0.0 host sends tags only.
+            string[] types = [.. (payload.Tags ?? [])
                 .Select(tag => HostTypeTag().Match(tag))
                 .Where(match => match.Success)
                 .Select(match => match.Groups[1].Value)
+                .Concat(payload.Types ?? [])
                 .Where(type => TypePattern().IsMatch(type))
                 .Select(CacheTags.TypeTag)
                 .Distinct()
-                .Take(MaxCacheTypes);
-            return await EvictAsync(cache, [.. types]);
+                .Take(MaxCacheTypes + 1)];
+
+            // Past the limit one tag on every page evicts them all, so that no type is left stale.
+            return await EvictAsync(cache, types.Length > MaxCacheTypes ? [CacheTags.AllPages] : types);
         }
 
         return Results.Json(new { ignored = payload.Event[..Math.Min(payload.Event.Length, MaxEventLength)] });
@@ -170,14 +174,8 @@ public static partial class WebhookEndpoint
             }
 
             var data = Property(root, "data");
-            var tags = Property(data, "tags");
             return new Payload(
-                name,
-                Text(data, "type"),
-                Text(data, "documentId"),
-                tags.ValueKind == JsonValueKind.Array
-                    ? [.. tags.EnumerateArray().Where(tag => tag.ValueKind == JsonValueKind.String).Select(tag => tag.GetString()!)]
-                    : null);
+                name, Text(data, "type"), Text(data, "documentId"), Texts(data, "tags"), Texts(data, "types"));
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
@@ -191,6 +189,12 @@ public static partial class WebhookEndpoint
 
     private static string? Text(JsonElement node, string name) =>
         Property(node, name) is { ValueKind: JsonValueKind.String } value ? value.GetString() : null;
+
+    // Null unless an array; the items that are not strings are left out.
+    private static string[]? Texts(JsonElement node, string name) =>
+        Property(node, name) is { ValueKind: JsonValueKind.Array } values
+            ? [.. values.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.String).Select(item => item.GetString()!)]
+            : null;
 
     private static async Task<IResult> EvictAsync(IOutputCacheStore cache, string[] tags)
     {
@@ -216,5 +220,6 @@ public static partial class WebhookEndpoint
     [GeneratedRegex(@"^type:[^:]{1,64}:([^:]+)\z")]
     private static partial Regex HostTypeTag();
 
-    private sealed record Payload(string Event, string? Type, string? DocumentId, IReadOnlyList<string>? Tags);
+    private sealed record Payload(
+        string Event, string? Type, string? DocumentId, IReadOnlyList<string>? Tags, IReadOnlyList<string>? Types);
 }
