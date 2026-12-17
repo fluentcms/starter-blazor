@@ -113,6 +113,8 @@ docker compose run --rm cms fluentcms user create --email you@example.com --role
 
 It makes the first administrator and asks for the password twice (at least 12 characters). The host is on `http://localhost:8080`, and the admin on `https://localhost:8443/admin/`.
 
+On macOS this path was tried only in part, on Intel with Colima from Homebrew in place of Docker Desktop: the host ran, made the administrator, and the site read it. The certificate's export did not finish there without a person at the machine, so a certificate made with `openssl` took its place. The webhook to the site was not tried on macOS.
+
 #### Where the Docker path differs
 
 | | Template host | Docker image |
@@ -189,7 +191,7 @@ The sample has two published articles in `en` and one in `fr`, so the list has o
 
 The list and article pages are in the ASP.NET Core output cache for one hour, so a change on the host shows later, or at once with a [webhook](#webhook). The cache entries are tagged `*`, `article`, `author`, `tag` and, on an article page, `article:<id>`.
 
-The build makes the stylesheet: it writes `wwwroot/app.css` from `Styles/app.css`, minified in Release. It uses the standalone CLI of Tailwind CSS. The first build downloads the CLI from its GitHub release into `.tailwind/` and checks its SHA-256; later builds work offline. Tailwind reads class names from `Components/` only. Windows on Arm runs the x64 build of the CLI, and musl Linux gets the musl builds. The site was built on Windows on Arm, Linux x64, Linux arm64 and musl Linux (Alpine) on arm64; macOS and musl Linux on x64 were not tried. `dotnet build` needs no host and no settings.
+The build makes the stylesheet: it writes `wwwroot/app.css` from `Styles/app.css`, minified in Release. It uses the standalone CLI of Tailwind CSS. The first build downloads the CLI from its GitHub release into `.tailwind/` and checks its SHA-256; later builds work offline. Tailwind reads class names from `Components/` only. Windows on Arm runs the x64 build of the CLI, and musl Linux gets the musl builds. The site was built on Windows on Arm, Linux x64, Linux arm64, musl Linux (Alpine) on arm64, and macOS on arm64 and x64; musl Linux on x64 was not tried. `dotnet build` needs no host and no settings.
 
 ## Preview
 
@@ -241,12 +243,24 @@ The admin is served over HTTPS only and frames the site. The steps above were ru
 | Firefox 157, blocking "All cross-site cookies" (Custom) | works | does not work | does not work |
 | WebKit 27.2 | does not work | does not work | does not work |
 
-Firefox and WebKit were Playwright's builds, with Firefox's settings set as preferences. Playwright's WebKit for Windows is not Safari. Safari and a site deployed on a server were not tried.
+Firefox and WebKit were Playwright's builds, with Firefox's settings set as preferences. Playwright's WebKit for Windows is not Safari. A site deployed on a server was not tried.
+
+Safari was checked apart, on a macOS runner of GitHub (macOS 26.7 on arm64), with Safari 27.2 driven by `safaridriver`. It ran a template host, the admin on `https://localhost:5443`, and the site in two places:
+
+- `http://localhost:5100` with `dotnet run`, as set up above.
+- `https://site.example.test:5101`, on another site than the admin: the published site on Kestrel with a certificate the machine trusted, under a name in `/etc/hosts`.
+
+| Browser | `http://localhost:5100` | `https` on another site |
+| --- | --- | --- |
+| Safari 27.2, automated | does not work | works |
+
+A Safari window under WebDriver starts with no cookies or other website data and does not use the settings of the person's Safari. The state of "Prevent cross-site tracking" could not be read there; what Safari did matches it on, which is its default.
 
 Where preview does not work:
 
 - **Firefox, blocking all cross-site cookies.** It refuses the preview cookie, also as a partitioned one. The pane shows the published page without the banner, or "Page not found" for an article that was never published. Set Enhanced Tracking Protection to Standard or Strict, or preview in another browser.
 - **WebKit.** It blocks a plain-HTTP frame in the admin as mixed content, so the pane stays empty: serve the site over HTTPS. On the public `https` address it refused the preview cookie, so the pane showed the published page without the banner. This build takes a cookie in another site's frame only when the site already has a cookie of its own in the browser; with one there, the steps worked. Otherwise, preview in another browser.
+- **Safari.** It also blocks the plain-HTTP frame, so the pane stays empty and the admin says that the page does not answer the preview: serve the site over HTTPS, or preview a site on `http://localhost` in Chrome or Firefox. Over HTTPS on another site, it took the preview cookie because it is partitioned, with no earlier cookie of the site, and every step worked, also a new Preview after "Exit preview". It refuses a cookie in that frame that is not partitioned.
 
 ## Webhook
 
