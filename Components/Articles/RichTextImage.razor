@@ -1,0 +1,27 @@
+@* A media node of rich text: a figure between blocks, or an image in a line of text. An asset that was not read, such as a
+   private one, shows nothing. *@
+@using System.Text.Json
+
+@if (Node.Image is { } image)
+{
+    @if (Node.IsInline)
+    {
+        <CmsImage Image="image" Alt="@Text("alt")" title="@Text("title")" Sizes="@ImageSizes.Column" class="inline h-auto max-w-full" />
+    }
+    else
+    {
+        <figure>
+            <CmsImage Image="image" Alt="@Text("alt")" title="@Text("title")" Sizes="@ImageSizes.Column" class="h-auto w-full rounded" />
+        </figure>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public RichTextNode Node { get; set; } = default!;
+
+    private string? Text(string name) =>
+        Node.Attributes.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String && value.GetString() is { Length: > 0 } text
+            ? text
+            : null;
+}

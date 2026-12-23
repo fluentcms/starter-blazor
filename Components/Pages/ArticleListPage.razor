@@ -2,12 +2,12 @@
 @page "/{Locale}/articles/page/{Page:int}"
 @attribute [OutputCache(PolicyName = PageCache.Policy)]
 @inject ArticleReader Reader
-@inject CmsMedia Media
+@inject IOptions<RenderingOptions> Rendering
 @inject NavigationManager Navigation
 
 @if (list is not null)
 {
-    <PageTitle>Articles</PageTitle>
+    <CmsHead Title="Articles" Path="@ArticlePaths.List(Locale, CurrentPage)" Locale="@Locale" />
 
     <LocaleSwitch Current="@Locale" />
     <h1 class="mb-8 text-3xl font-semibold tracking-tight">Articles</h1>
@@ -19,10 +19,7 @@
         @foreach (var article in list.Items)
         {
             <li @key="article.Id" class="flex gap-4">
-                @if (Media.ToImage(article.Hero) is { } hero)
-                {
-                    <CmsImg Image="hero" Alt="" Class="h-16 w-28 shrink-0 rounded object-cover" />
-                }
+                <CmsImage Image="ImageAsset.From(article.Hero)" Alt="" Sizes="7rem" class="h-16 w-28 shrink-0 rounded object-cover" />
                 <div class="space-y-2">
                     <h2 class="text-lg font-semibold">
                         @if (!string.IsNullOrEmpty(article.Slug))
@@ -76,7 +73,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        if (!Locales.IsLocale(Locale) || Page < 2)
+        if (!Rendering.Value.Locales.Contains(Locale) || Page < 2)
         {
             Navigation.NotFound();
             return;

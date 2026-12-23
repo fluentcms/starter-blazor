@@ -1,14 +1,12 @@
-@inject CmsMedia Media
-
 @{
-    var images = (Block.Images ?? []).Select(Media.ToImage).OfType<CmsImage>().ToList();
-    var columns = Math.Clamp(Block.Columns ?? 3, 1, 6);
+    var images = (Block.Images ?? []).Select(ImageAsset.From).OfType<ImageAsset>().ToList();
+    var columns = (int)Math.Clamp(Block.Columns ?? 3, 1, 6);
 }
 <figure>
     <div class="grid gap-2" style="grid-template-columns: repeat(@columns, minmax(0, 1fr))">
         @foreach (var image in images)
         {
-            <CmsImg Image="image" Class="h-auto w-full rounded" />
+            <CmsImage Image="image" Sizes="@ImageSizes.PartOfColumn(columns)" class="h-auto w-full rounded" />
         }
     </div>
     @if (!string.IsNullOrEmpty(Block.Caption))

@@ -1,17 +1,22 @@
 @page "/{Locale}/articles/{Slug}"
 @attribute [OutputCache(PolicyName = PageCache.Policy)]
 @inject ArticleReader Reader
+@inject IPreviewContext Preview
+@inject IOptions<RenderingOptions> Rendering
 @inject NavigationManager Navigation
-@inject DraftLoader Drafts
 
-@if (draft is not null)
+@if (read is not null)
 {
-    <DraftArticle State="draft" Locale="@Locale" Slug="@Slug" />
-}
-else if (read is not null)
-{
-    <LocaleSwitch Current="@Locale" Slugs="read.Alternates" />
-    <ArticleView Article="read.Article" Images="read.Images" Locale="@Locale" />
+    @if (Preview.IsActive)
+    {
+        <PreviewBanner ArticleId="read.Article.Id" Locale="@Locale" IsDraft="read.IsDraft" />
+    }
+    @if (read.IsDraft)
+    {
+        <PreviewBridge />
+    }
+    <LocaleSwitch Current="@Locale" Translations="read.Translations" />
+    <ArticleView Article="read.Article" References="read.References" Translations="read.Translations" Locale="@Locale" />
 }
 
 @code {
@@ -26,23 +31,13 @@ else if (read is not null)
 
     private ArticleRead? read;
 
-    private DraftState? draft;
-
     protected override async Task OnInitializedAsync()
     {
-        if (!Locales.IsLocale(Locale))
+        if (Rendering.Value.Locales.Contains(Locale))
         {
-            Navigation.NotFound();
-            return;
+            read = await Reader.GetAsync(Locale, Slug, HttpContext.RequestAborted);
         }
 
-        if (PreviewCookie.IsPresent(HttpContext.Request))
-        {
-            draft = await Drafts.LoadAsync(HttpContext.Request, Locale, Slug, HttpContext.RequestAborted);
-            return;
-        }
-
-        read = await Reader.GetAsync(Locale, Slug, HttpContext.RequestAborted);
         if (read is null)
         {
             Navigation.NotFound();

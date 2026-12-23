@@ -110,8 +110,8 @@ public static partial class WebhookEndpoint
                 .Distinct()
                 .Take(MaxCacheTypes + 1)];
 
-            // Past the limit one tag on every page evicts them all, so that no type is left stale.
-            return await EvictAsync(cache, types.Length > MaxCacheTypes ? [CacheTags.AllPages] : types);
+            // Past the limit one tag on every page evicts them all, so that no type is left stale. The sitemap has its own.
+            return await EvictAsync(cache, types.Length > MaxCacheTypes ? [CacheTags.AllPages, CacheTags.Sitemap] : types);
         }
 
         return Results.Json(new { ignored = payload.Event[..Math.Min(payload.Event.Length, MaxEventLength)] });

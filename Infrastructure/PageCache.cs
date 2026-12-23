@@ -1,12 +1,11 @@
 using Microsoft.AspNetCore.OutputCaching;
-using Site.Preview;
 
 namespace Site.Infrastructure;
 
 // The output cache of the pages, in one place. A page opts in with [OutputCache(PolicyName = PageCache.Policy)]; it carries
-// CacheTags.AllPages, and the tags of what it reads are added during the request by ArticleReader. A cached page must not
-// use [StreamRendering]: a streamed page answers 200 for a page not found and sets an antiforgery cookie, so it is never
-// stored.
+// CacheTags.AllPages, and the tags of what it reads are added during the request by ArticleReader. FluentCMS.Rendering
+// keeps a request with a preview cookie out of the cache. A cached page must not use [StreamRendering]: a streamed page
+// answers 200 for a page not found and sets an antiforgery cookie, so it is never stored.
 public static class PageCache
 {
     public const string Policy = "Pages";
@@ -27,8 +26,7 @@ public static class PageCache
                 .Expire(Lifetime)
                 .SetVaryByQuery([])
                 .SetVaryByHost(false)
-                .Tag(CacheTags.AllPages)
-                .AddPolicy<PreviewBypass>());
+                .Tag(CacheTags.AllPages));
         });
 
     // After the routing that WebApplication adds first, so that the output cache sees the policy of the page's endpoint.
@@ -52,35 +50,6 @@ public static class PageCache
             return next(context);
         });
         return app.UseOutputCache();
-    }
-
-    // A request with the preview cookie is neither answered from the cache nor stored in it, whatever the page renders,
-    // so that a draft never reaches a visitor without the cookie. It runs after the default policy, which enables both.
-    private sealed class PreviewBypass : IOutputCachePolicy
-    {
-        public ValueTask CacheRequestAsync(OutputCacheContext context, CancellationToken cancellation)
-        {
-            if (PreviewCookie.IsPresent(context.HttpContext.Request))
-            {
-                context.EnableOutputCaching = false;
-                context.AllowCacheLookup = false;
-                context.AllowCacheStorage = false;
-            }
-
-            return ValueTask.CompletedTask;
-        }
-
-        public ValueTask ServeFromCacheAsync(OutputCacheContext context, CancellationToken cancellation) => ValueTask.CompletedTask;
-
-        public ValueTask ServeResponseAsync(OutputCacheContext context, CancellationToken cancellation)
-        {
-            if (PreviewCookie.IsPresent(context.HttpContext.Request))
-            {
-                context.AllowCacheStorage = false;
-            }
-
-            return ValueTask.CompletedTask;
-        }
     }
 
     public static void AddTags(HttpContext? context, params ReadOnlySpan<string> tags)

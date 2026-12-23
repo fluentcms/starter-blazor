@@ -1,29 +1,31 @@
-@* data-enhance-nav="false": the exit is a full load, as the plain link of the Next.js starter is. *@
+@* Shown while a preview is active. FluentCMS.Rendering shows the draft at its own address only, and the published article
+   everywhere else and once the host refuses the token. data-enhance-nav="false": the exit is a full load. *@
+@inject IOptions<RenderingOptions> Rendering
+
 <aside role="status" class="mb-8 flex items-center justify-between gap-4 rounded border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
     <span>
-        @if (ChildContent is null)
+        @if (IsDraft)
         {
             <text>You are viewing a draft preview.</text>
         }
         else
         {
-            @ChildContent
+            <text>This is the published article, not the draft. To see the draft, open its preview again from the admin.</text>
         }
     </span>
     <a href="@ExitHref" data-enhance-nav="false" class="shrink-0 font-medium underline">Exit preview</a>
 </aside>
 
 @code {
+    // The article of the page, whose published page the exit goes to.
+    [Parameter, EditorRequired]
+    public Guid ArticleId { get; set; }
+
     [Parameter, EditorRequired]
     public string Locale { get; set; } = "";
 
-    [Parameter]
-    public string? Slug { get; set; }
+    [Parameter, EditorRequired]
+    public bool IsDraft { get; set; }
 
-    [Parameter]
-    public RenderFragment? ChildContent { get; set; }
-
-    private string ExitHref => string.IsNullOrEmpty(Slug)
-        ? $"{PreviewEndpoints.Path}/exit?locale={Uri.EscapeDataString(Locale)}"
-        : $"{PreviewEndpoints.Path}/exit?locale={Uri.EscapeDataString(Locale)}&slug={Uri.EscapeDataString(Slug)}";
+    private string ExitHref => $"{Rendering.Value.Preview.Path}/exit?type=article&id={ArticleId:D}&locale={Uri.EscapeDataString(Locale)}";
 }

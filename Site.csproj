@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <PackageReference Include="FluentCMS.Client" />
+    <PackageReference Include="FluentCMS.Rendering" />
     <PackageReference Include="Microsoft.AspNetCore.App.Internal.Assets" PrivateAssets="all" />
   </ItemGroup>
 

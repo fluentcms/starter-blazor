@@ -4,9 +4,18 @@
     "net10.0": {
       "FluentCMS.Client": {
         "type": "Direct",
-        "requested": "[1.1.0, )",
-        "resolved": "1.1.0",
-        "contentHash": "DYFphlDU7mlEJDr9APpKRnc7t83rquIT6GjOYPcqk5g+NGekdQHuOrOYyvy0UflFZa+Vpw+/31kvQGWLbDQbCQ=="
+        "requested": "[1.2.0, )",
+        "resolved": "1.2.0",
+        "contentHash": "PKcyNgO5lfxrVgbACPCbQe9Uj5CRRiUFZTULr6AHLk8VmTb8/a32Z8N00PhLQgzY1XIRsuG0bpCR/CIzmNLouQ=="
+      },
+      "FluentCMS.Rendering": {
+        "type": "Direct",
+        "requested": "[1.2.0, )",
+        "resolved": "1.2.0",
+        "contentHash": "aeiyZI9aHw2ep4auoi4sdbbWA9ygICyf1J/x83tM964jOKXcgp8D/CA4/Xm6EDh4h+jKP3n7yhI/fD5zvjShBA==",
+        "dependencies": {
+          "FluentCMS.Client": "1.2.0"
+        }
       },
       "Microsoft.AspNetCore.App.Internal.Assets": {
         "type": "Direct",
