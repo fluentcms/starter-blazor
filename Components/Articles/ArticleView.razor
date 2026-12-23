@@ -1,21 +1,20 @@
-@* The article as an object, however it was read. Images are those of the media nodes of its body, by asset id. *@
-@inject CmsMedia Media
+@* The article as an object, however it was read, with the head of its page. *@
 
-<PageTitle>@(NonEmpty(Article.Seo?.MetaTitle) ?? Article.Title)</PageTitle>
-<HeadContent>
-    <meta name="description" content="@(NonEmpty(Article.Seo?.MetaDescription) ?? Article.Title)" />
-</HeadContent>
+<CmsHead Title="@(NonEmpty(Article.Seo?.MetaTitle) ?? Article.Title)" Description="@Article.Seo?.MetaDescription"
+         Image="ImageAsset.From(Article.Hero)" Entry="Article" Translations="Translations" OpenGraphType="article" />
 
 <article class="space-y-6">
     <header class="space-y-2">
         <h1 class="text-3xl font-semibold tracking-tight">@Article.Title</h1>
         <Byline Author="Article.Author?.Entry" PublishedOn="Article.PublishedOn" Locale="@Locale" />
     </header>
-    @if (Media.ToImage(Article.Hero) is { } hero)
+    <CmsImage Image="ImageAsset.From(Article.Hero)" Sizes="@ImageSizes.Column" loading="eager" class="h-auto w-full rounded" />
+    @if (Article.Body is not null)
     {
-        <CmsImg Image="hero" Class="h-auto w-full rounded" />
+        <div class="space-y-4 leading-7">
+            <CmsRichText Value="Article.Body" References="References" />
+        </div>
     }
-    <RichText Value="Article.Body" Images="Images" />
     <Sections Blocks="Article.Sections" />
     <TagList Tags="Article.Tags" />
 </article>
@@ -25,7 +24,10 @@
     public Article Article { get; set; } = default!;
 
     [Parameter]
-    public IReadOnlyDictionary<Guid, CmsImage>? Images { get; set; }
+    public ResolvedReferences? References { get; set; }
+
+    [Parameter]
+    public IReadOnlyList<Article>? Translations { get; set; }
 
     [Parameter, EditorRequired]
     public string Locale { get; set; } = "";

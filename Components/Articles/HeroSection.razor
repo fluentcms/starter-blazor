@@ -1,10 +1,5 @@
-@inject CmsMedia Media
-
 <div class="space-y-2">
-    @if (Media.ToImage(Block.Image) is { } image)
-    {
-        <CmsImg Image="image" Class="h-auto w-full rounded" />
-    }
+    <CmsImage Image="ImageAsset.From(Block.Image)" Sizes="@ImageSizes.Column" class="h-auto w-full rounded" />
     @if (!string.IsNullOrEmpty(Block.Heading))
     {
         <h2 class="text-2xl font-semibold">@Block.Heading</h2>

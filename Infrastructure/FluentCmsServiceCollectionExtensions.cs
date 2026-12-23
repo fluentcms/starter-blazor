@@ -6,8 +6,6 @@ namespace Site.Infrastructure;
 
 public static class FluentCmsServiceCollectionExtensions
 {
-    public const string PreviewClient = "FluentCms.Preview";
-
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
     public static IServiceCollection AddFluentCms(this IServiceCollection services)
@@ -23,14 +21,6 @@ public static class FluentCmsServiceCollectionExtensions
             var options = provider.GetRequiredService<IOptions<FluentCmsOptions>>().Value;
             http.BaseAddress = new Uri(options.Url!);
             http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("ApiKey", options.Key);
-            http.Timeout = Timeout;
-        });
-
-        // For preview reads, which carry a preview token: the host refuses a request that also carries the key.
-        services.AddHttpClient(PreviewClient, (provider, http) =>
-        {
-            var options = provider.GetRequiredService<IOptions<FluentCmsOptions>>().Value;
-            http.BaseAddress = new Uri(options.Url!);
             http.Timeout = Timeout;
         });
 

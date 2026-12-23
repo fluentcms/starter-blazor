@@ -1,3 +1,4 @@
+@inject IOptions<RenderingOptions> Rendering
 <!DOCTYPE html>
 <html lang="@Lang">
 
@@ -15,7 +16,6 @@
     <Routes />
     @* Static server-side rendering only: blazor.web.js gives enhanced navigation and starts no circuit. *@
     <script src="@Assets["_framework/blazor.web.js"]"></script>
-    <PreviewScript />
 </body>
 
 </html>
@@ -25,5 +25,5 @@
     private HttpContext HttpContext { get; set; } = default!;
 
     // The locale of the route, such as fr in /fr/articles; the default for a page without one.
-    private string Lang => HttpContext.GetRouteValue("locale") is string locale && Locales.IsLocale(locale) ? locale : Locales.Default;
+    private string Lang => HttpContext.GetRouteValue("locale") is string locale && Rendering.Value.Locales.Contains(locale) ? locale : Rendering.Value.Locales[0];
 }

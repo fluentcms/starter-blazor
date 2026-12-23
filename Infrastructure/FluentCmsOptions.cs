@@ -9,6 +9,4 @@ public sealed class FluentCmsOptions
     public string? Key { get; set; }
 
     public string? WebhookSecret { get; set; }
-
-    public string? AdminOrigin { get; set; }
 }

@@ -1,0 +1,21 @@
+@* The callout, the one inline block of the body. *@
+@using System.Text.Json
+
+@if (Block.Data.TryGetProperty("text", out var value) && value.ValueKind == JsonValueKind.String && value.GetString() is { Length: > 0 } text)
+{
+    @if (Block.IsInline)
+    {
+        <span class="@CssClass">@text</span>
+    }
+    else
+    {
+        <aside class="@CssClass">@text</aside>
+    }
+}
+
+@code {
+    private const string CssClass = "block whitespace-pre-line rounded border-l-4 border-amber-400 bg-amber-50 p-4";
+
+    [Parameter, EditorRequired]
+    public RichTextBlock Block { get; set; } = default!;
+}

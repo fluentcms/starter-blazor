@@ -1,6 +1,6 @@
 # FluentCMS Blazor starter
 
-The official Blazor frontend starter for [FluentCMS](https://github.com/fluentcms/FluentCMS), a headless CMS for .NET. It is a Blazor Web App on .NET 10 with static server-side rendering only, reads content through the Delivery API with [`FluentCMS.Client`](https://www.nuget.org/packages/FluentCMS.Client), and uses Tailwind CSS v4. It shows the articles of the Blog sample: a paged list and an article page in `en` and `fr`, a draft preview inside the FluentCMS admin, and cache eviction by webhook.
+The official Blazor frontend starter for [FluentCMS](https://github.com/fluentcms/FluentCMS), a headless CMS for .NET. It is a Blazor Web App on .NET 10 with static server-side rendering only, reads content through the Delivery API with [`FluentCMS.Client`](https://www.nuget.org/packages/FluentCMS.Client), renders it with [`FluentCMS.Rendering`](https://www.nuget.org/packages/FluentCMS.Rendering), and uses Tailwind CSS v4. It shows the articles of the Blog sample: a paged list and an article page in `en` and `fr`, with responsive images, the SEO tags of the head, a sitemap and `robots.txt`, a draft preview inside the FluentCMS admin, and cache eviction by webhook.
 
 To get it, choose "Use this template" on GitHub and clone your new repository, or clone the starter itself:
 
@@ -28,7 +28,7 @@ Take one of the two paths. Keep the host in a folder of its own, beside the site
 ### From the template
 
 ```bash
-dotnet new install FluentCMS.Templates@1.1.0
+dotnet new install FluentCMS.Templates@1.2.0
 dotnet new fluentcms -n BlogHost --sample blog
 cd BlogHost
 dotnet dev-certs https --trust
@@ -80,7 +80,7 @@ Add a `compose.yaml` beside it:
 ```yaml
 services:
   cms:
-    image: ghcr.io/fluentcms/fluentcms:1.1.0
+    image: ghcr.io/fluentcms/fluentcms:1.2.0
     ports:
       - "127.0.0.1:8080:8080"
       - "127.0.0.1:8443:8443"
@@ -146,16 +146,17 @@ docker compose run --rm -T cms fluentcms apikey create --name site --class deliv
 
 The key is shown once, on a line of its own that starts with `fcms_dk_`.
 
-The site has four settings, in the section `FluentCms`:
+The site has five settings to fill in, in the section `FluentCms`:
 
 | Setting | Environment variable | Template host | Docker image | Use |
 | --- | --- | --- | --- | --- |
 | `FluentCms:Url` | `FluentCms__Url` | `http://localhost:5080` | `http://localhost:8080` | the host's origin |
 | `FluentCms:Key` | `FluentCms__Key` | `<key>` | `<key>` | the delivery key |
 | `FluentCms:WebhookSecret` | `FluentCms__WebhookSecret` | `<secret>` | `<secret>` | the [webhook](#webhook)'s signing secret; empty until you add one |
-| `FluentCms:AdminOrigin` | `FluentCms__AdminOrigin` | `https://localhost:5443` | `https://localhost:8443` | the admin's origin, for [preview](#preview) |
+| `FluentCms:Rendering:Origin` | `FluentCms__Rendering__Origin` | `http://localhost:5100` | `http://localhost:5100` | the site's own public origin, for the canonical links and the sitemap; `appsettings.Development.json` has this value |
+| `FluentCms:Rendering:Preview:AdminOrigin` | `FluentCms__Rendering__Preview__AdminOrigin` | `https://localhost:5443` | `https://localhost:8443` | the admin's origin, for [preview](#preview); without it the site has no preview |
 
-`FluentCms:Url` and `FluentCms:Key` are required; the site does not start without them. On your machine, keep the settings in [user secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets), which are outside the project folder. Never put the key or the webhook secret in `appsettings.json`.
+`FluentCms:Url`, `FluentCms:Key` and `FluentCms:Rendering:Origin` are required; the site does not start without them. The site's locales are in `FluentCms:Rendering:Locales` of `appsettings.json`, the default one first. The other settings of `FluentCms:Rendering` are in the [package's README](https://github.com/fluentcms/FluentCMS/blob/main/src/FluentCMS.Rendering/README.md), such as `MediaUrl`, the address of the images, which is `FluentCms:Url` here unless you set it. On your machine, keep the settings in [user secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets), which are outside the project folder. Never put the key or the webhook secret in `appsettings.json`.
 
 Every copy of this starter, and every repository made from it, has the same `UserSecretsId` in `Site.csproj`, so two copies on one machine share these values. If you have another copy, change the id before you run the commands below, or they overwrite its values.
 
@@ -164,7 +165,7 @@ In the site folder, for a template host:
 ```bash
 dotnet user-secrets set FluentCms:Url http://localhost:5080
 dotnet user-secrets set FluentCms:Key <key>
-dotnet user-secrets set FluentCms:AdminOrigin https://localhost:5443
+dotnet user-secrets set FluentCms:Rendering:Preview:AdminOrigin https://localhost:5443
 ```
 
 For the Docker image:
@@ -172,7 +173,7 @@ For the Docker image:
 ```bash
 dotnet user-secrets set FluentCms:Url http://localhost:8080
 dotnet user-secrets set FluentCms:Key <key>
-dotnet user-secrets set FluentCms:AdminOrigin https://localhost:8443
+dotnet user-secrets set FluentCms:Rendering:Preview:AdminOrigin https://localhost:8443
 ```
 
 Restart the site after a change of a setting.
@@ -185,11 +186,13 @@ Leave the host running. In another terminal, in the site folder:
 dotnet run
 ```
 
-Open `http://localhost:5100`. It redirects to `/en/articles`, the list of the sample's articles, ten to a page. Open an article, and switch to `fr` with the language links. Images load in the visitor's browser from `FluentCms:Url`; private media is not shown.
+Open `http://localhost:5100`. It redirects to `/en/articles`, the list of the sample's articles, ten to a page. Open an article, and switch to `fr` with the language links. Images load in the visitor's browser from `FluentCms:Url`, in the width that fits the page (`srcset`); private media is not shown.
 
 The sample has two published articles in `en` and one in `fr`, so the list has one page until you publish more. The further pages are `/en/articles/page/2` and on, with "Previous" and "Next" links. A page past the last one, an unknown locale or slug, and any other address answer 404 with "Page not found". When the host does not answer, a page already in the cache is still served, without its images, and any other page answers 500 with "Something went wrong".
 
 The list and article pages are in the ASP.NET Core output cache for one hour, so a change on the host shows later, or at once with a [webhook](#webhook). The cache entries are tagged `*`, `article`, `author`, `tag` and, on an article page, `article:<id>`.
+
+The list and article pages have a title and a canonical link, and an article page also has the tags of its `seo` field and links to its other languages. `/sitemap.xml` lists the published articles, not the list pages. It is cached too, under the tags `sitemap` and `article`. `/robots.txt` names the sitemap and keeps crawlers out of the preview. Outside the Production environment it keeps them out of the whole site, unless `FluentCms:Rendering:Robots:IndexOutsideProduction` is `true`.
 
 The build makes the stylesheet: it writes `wwwroot/app.css` from `Styles/app.css`, minified in Release. It uses the standalone CLI of Tailwind CSS. The first build downloads the CLI from its GitHub release into `.tailwind/` and checks its SHA-256; later builds work offline. Tailwind reads class names from `Components/` only. Windows on Arm runs the x64 build of the CLI, and musl Linux gets the musl builds. The site was built on Windows on Arm, Linux x64, Linux arm64, musl Linux (Alpine) on arm64, and macOS on arm64 and x64; musl Linux on x64 was not tried. `dotnet build` needs no host and no settings.
 
@@ -210,42 +213,43 @@ A draft of an article shows on the site inside the admin's preview pane. Set two
 2. The preview template of `article`. Sign in to the admin with the administrator you made, open Settings, Site settings, Preview, put this JSON in Templates and save:
 
    ```json
-   { "article": "http://localhost:5100/api/preview?token={token}&id={id}&locale={locale}&slug={slug}" }
+   { "article": "http://localhost:5100/fluentcms/preview?type=article&token={token}&id={id}&locale={locale}" }
    ```
 
    The admin may show `&` as `\u0026`, which is the same value. For a deployed site, use `https://<site>` in place of `http://localhost:5100`.
 
-3. `FluentCms:AdminOrigin` on the site, which you set above: the admin's origin, `http` or `https`, in lowercase, with no default port and no path. When the value is not an origin, the site logs a warning at start, no other origin may frame it and the preview sends no messages.
+3. `FluentCms:Rendering:Preview:AdminOrigin` on the site, which you set above: the admin's origin, `http` or `https`, with no path. The site does not start when the value is not an origin, or is the site's own. Without a value there is no preview, and no other origin may frame the site.
 
-Then, with the host and the site running, open an article in the admin and press Preview. Reload the admin first if the button is not there. The pane shows the draft with a banner, and a save refreshes it. The "Published page" switch shows the published page; the admin then says that the page does not answer the preview, which is expected. "Exit preview" in the banner leaves the preview and goes to the published article, or to the list when there is none. An article page other than the draft's shows only a banner, which offers "Open the draft". The list pages show published content.
+Then, with the host and the site running, open an article in the admin and press Preview. Reload the admin first if the button is not there. The pane shows the draft with a banner, and a save refreshes it. The "Published page" switch shows the published page; the admin then says that the page does not answer the preview, which is expected. "Exit preview" in the banner leaves the preview and goes to the published article, or to the list when there is none. Any other article shows its published page, with a banner that says so. The list pages show published content. The preview link opens in the admin's pane only: in a tab of its own it answers 403.
 
-The preview keeps one cookie, `fluentcms_preview`, which is `HttpOnly; Secure; SameSite=None; Partitioned` and lives as long as the token, at most 24 hours. A token from the admin lasts 10 minutes by default (`FluentCms:PreviewTokens:DefaultLifetime` on the host); after that the banner says that the preview has expired, and Preview in the admin opens a new one. Whether a browser keeps it in the admin's frame is in [Browsers](#browsers). A site on plain HTTP under a host name other than `localhost` or a name under `.localhost` cannot be previewed.
+The preview keeps one cookie, `__Host-fluentcms-preview`, which is `HttpOnly; Secure; SameSite=None; Partitioned` and lives as long as the token, at most 24 hours. A token from the admin lasts 10 minutes by default (`FluentCms:PreviewTokens:DefaultLifetime` on the host); after that the page is the published one, without the banner, or "Page not found" when the article was never published, and Preview in the admin opens the draft again. Whether a browser keeps it in the admin's frame is in [Browsers](#browsers). A site on plain HTTP under a host name other than `localhost` or a name under `.localhost` cannot be previewed.
 
 Limits to know about:
 
-- A request with a cookie of that name skips the page cache, even when its value is worthless. It shows no draft without a token the host accepts, but it can cost a read of the host.
+- A request with a well-formed cookie of that name skips the page cache, even when the host does not accept its token. It shows no draft then, but it costs reads of the host.
 - The token is in the query of the preview link. ASP.NET Core's request log records it at the `Information` level, and so does a proxy's access log. The shipped `appsettings.json` keeps `Microsoft.AspNetCore` at `Warning`; keep it there, and redact the query in a proxy's logs.
 - The exit link and the published view are plain `GET` links, so another site can end a visitor's preview. It can do nothing else with them.
+- After a save that changes the slug, the pane shows no draft until you press its Reload.
 
 ### Browsers
 
-The admin is served over HTTPS only and frames the site. The steps above were run on Windows 11 on Arm with the site in three places:
+The admin is served over HTTPS only and frames the site. The steps above were run on Windows 11 with a template host, the admin on `https://localhost:5443`, and the published site in three places:
 
-- `http://localhost:5100` and `http://site.localhost:5100`, with a template host. Chrome counts the frame as cross-site under both names, and Firefox only under the second.
-- A public `https` address, on another site than the admin: the published site behind a Cloudflare quick tunnel, with the Docker image.
+- `http://localhost:5100` and `http://site.localhost:5100`. Chrome counts the frame as cross-site under both names, and Firefox only under the second.
+- `https://127.0.0.1:5101`, on another site than the admin, with the development certificate and the browser told to accept it.
 
-| Browser | `http://localhost:5100` | `http://site.localhost:5100` | Public `https` |
+| Browser | `http://localhost:5100` | `http://site.localhost:5100` | `https` on another site |
 | --- | --- | --- | --- |
 | Chrome 159 | works | works | works |
 | Chrome 159, third-party cookies blocked | works | works | works |
-| Firefox 157, Enhanced Tracking Protection on Standard | works | works | works |
-| Firefox 157, Enhanced Tracking Protection on Strict | works | works | works |
-| Firefox 157, blocking "All cross-site cookies" (Custom) | works | does not work | does not work |
+| Firefox 155, Enhanced Tracking Protection on Standard | works | works | works |
+| Firefox 155, Enhanced Tracking Protection on Strict | works | works | works |
+| Firefox 155, blocking "All cross-site cookies" (Custom) | works | does not work | does not work |
 | WebKit 27.2 | does not work | does not work | does not work |
 
-Firefox and WebKit were Playwright's builds, with Firefox's settings set as preferences. Playwright's WebKit for Windows is not Safari. A site deployed on a server was not tried.
+Firefox and WebKit were Playwright's builds, with Firefox's settings set as preferences. Playwright's WebKit for Windows is not Safari. A site deployed on a server was not tried. A public `https` address, the site behind a Cloudflare quick tunnel, gave the same results before the starter moved to `FluentCMS.Rendering`, and was not tried again since.
 
-Safari was checked apart, on a macOS runner of GitHub (macOS 26.7 on arm64), with Safari 27.2 driven by `safaridriver`. It ran a template host, the admin on `https://localhost:5443`, and the site in two places:
+Safari was checked apart, also before that move, on a macOS runner of GitHub (macOS 26.7 on arm64), with Safari 27.2 driven by `safaridriver`. It ran a template host, the admin on `https://localhost:5443`, and the site in two places:
 
 - `http://localhost:5100` with `dotnet run`, as set up above.
 - `https://site.example.test:5101`, on another site than the admin: the published site on Kestrel with a certificate the machine trusted, under a name in `/etc/hosts`.
@@ -259,7 +263,7 @@ A Safari window under WebDriver starts with no cookies or other website data and
 Where preview does not work:
 
 - **Firefox, blocking all cross-site cookies.** It refuses the preview cookie, also as a partitioned one. The pane shows the published page without the banner, or "Page not found" for an article that was never published. Set Enhanced Tracking Protection to Standard or Strict, or preview in another browser.
-- **WebKit.** It blocks a plain-HTTP frame in the admin as mixed content, so the pane stays empty: serve the site over HTTPS. On the public `https` address it refused the preview cookie, so the pane showed the published page without the banner. This build takes a cookie in another site's frame only when the site already has a cookie of its own in the browser; with one there, the steps worked. Otherwise, preview in another browser.
+- **WebKit.** It blocks a plain-HTTP frame in the admin as mixed content, so the pane stays empty: serve the site over HTTPS. Over HTTPS on another site it refused the preview cookie, so the pane showed the published page without the banner. Before the move to `FluentCMS.Rendering`, this build took a cookie in another site's frame only when the site already had a cookie of its own in the browser; with one there, the steps worked. Otherwise, preview in another browser.
 - **Safari.** It also blocks the plain-HTTP frame, so the pane stays empty and the admin says that the page does not answer the preview: serve the site over HTTPS, or preview a site on `http://localhost` in Chrome or Firefox. Over HTTPS on another site, it took the preview cookie because it is partitioned, with no earlier cookie of the site, and every step worked, also a new Preview after "Exit preview". It refuses a cookie in that frame that is not partitioned.
 
 ## Webhook
@@ -271,7 +275,7 @@ Which events to subscribe to depends on the host's output cache (`FluentCms:Deli
 - **On, the default:** subscribe to `cache.invalidated` only. The host sends it after it has cleared its own cache. In FluentCMS 1.0.0 a content event can arrive before that, and the site then caches the old page for up to an hour ([fluentcms/FluentCMS#4104](https://github.com/fluentcms/FluentCMS/issues/4104)). From 1.1.0 the host sends `content.published`, `content.unpublished`, `content.trashed` and `content.restored` only after it has cleared its cache for that change; `content.purged` does not wait. On a host with several instances and the in-memory output cache, only one instance's copies are cleared, and the others serve theirs for up to `FluentCms:Delivery:Cache:OutputCacheDuration`, one minute by default.
 - **Off:** no `cache.invalidated` is sent, so subscribe to the content events, such as `content.published`, `content.unpublished`, `content.trashed`, `content.restored` and `content.purged`.
 
-The site evicts the pages of each type that a `cache.invalidated` delivery names, in `data.types` or in a type tag of `data.tags`. Past 100 types it evicts every page, through the tag `*`. From FluentCMS 1.1.0, `data.types` names every content type for a change of the whole site, such as its name, and the types of the entries that named a deleted asset, so such a change shows on the next request. A 1.0.0 host does not send `data.types`, and there such a change shows when the cache lifetime ends (`PageCache.Lifetime`, one hour). Pages are not tagged with their images, so another change of a media file, such as a replaced file, can show only then too. If a page is being rendered when a delivery arrives, the old page can stay cached until the lifetime ends.
+The site evicts the pages of each type that a `cache.invalidated` delivery names, in `data.types` or in a type tag of `data.tags`. The sitemap is evicted with the articles. Past 100 types it evicts every page and the sitemap, through the tags `*` and `sitemap`. From FluentCMS 1.1.0, `data.types` names every content type for a change of the whole site, such as its name, and the types of the entries that named a deleted asset, so such a change shows on the next request. A 1.0.0 host does not send `data.types`, and there such a change shows when the cache lifetime ends (`PageCache.Lifetime`, one hour). Pages are not tagged with their images, so another change of a media file, such as a replaced file, can show only then too. If a page is being rendered when a delivery arrives, the old page can stay cached until the lifetime ends.
 
 ### A local target
 
@@ -383,12 +387,14 @@ The article pages use the classes of the Blog sample. With a schema that has no 
 
 To show a type of your own:
 
-1. Set the site's locales in `Infrastructure/Locales.cs`. A delivery key cannot read them from the host.
+1. Set the site's locales in `FluentCms:Rendering:Locales` of `appsettings.json`, the default one first. A delivery key cannot read them from the host.
 2. Add the pages in `Components/Pages/`, with `@attribute [OutputCache(PolicyName = PageCache.Policy)]` to cache them. A cached page must not use `[StreamRendering]`.
 3. Add its reads as `Articles/ArticleReader.cs` does, and register your class in `Program.cs`. Each read calls `PageCache.AddTags` with `CacheTags.TypeTag` for every type it returns or populates, and with `CacheTags.EntryTag` for the entry a page shows. The webhook can only reach a tagged page.
-4. In the admin, under Administration, Roles, give the key's role `content.<type>.read`.
+4. Map the type to its path in `Program.cs`, as `rendering.Routes.Map` does for `article`. Links in rich text, the preview and, with `Sitemap = true`, the sitemap use it.
+5. For a draft preview, read the draft with `IPreviewContext.ReadDraftAsync` before the published entry, and put `PreviewBridge` and the banner on the page, as `ArticleReader.cs` and `ArticlePage.razor` do. Add the type to the preview template of the host.
+6. In the admin, under Administration, Roles, give the key's role `content.<type>.read`.
 
-Draft preview is written for `article` only.
+The blocks and nodes of rich text, and the class names of its elements, are in `Components/Articles/ArticleRichText.cs`.
 
 ## Deploy
 
@@ -403,7 +409,8 @@ $env:ASPNETCORE_URLS = "http://localhost:5100"
 $env:FluentCms__Url = "https://<host>"
 $env:FluentCms__Key = "<key>"
 $env:FluentCms__WebhookSecret = "<secret>"
-$env:FluentCms__AdminOrigin = "https://<admin host>"
+$env:FluentCms__Rendering__Origin = "https://<site>"
+$env:FluentCms__Rendering__Preview__AdminOrigin = "https://<admin host>"
 dotnet Site.dll
 ```
 
@@ -412,17 +419,18 @@ export ASPNETCORE_URLS=http://localhost:5100
 export FluentCms__Url=https://<host>
 export FluentCms__Key=<key>
 export FluentCms__WebhookSecret=<secret>
-export FluentCms__AdminOrigin=https://<admin host>
+export FluentCms__Rendering__Origin=https://<site>
+export FluentCms__Rendering__Preview__AdminOrigin=https://<admin host>
 dotnet Site.dll
 ```
 
 Without `ASPNETCORE_URLS` the published site listens on `http://localhost:5000`. A published site does not read user secrets. The build needs no FluentCMS host.
 
-- The site speaks plain HTTP here and does not redirect to HTTPS: put it behind a proxy that ends TLS. Webhooks and preview were tried with the published site behind a Cloudflare quick tunnel, which is such a proxy, on the machine of the host. A deployment on a server, or behind IIS, was not tried.
+- The site speaks plain HTTP here and does not redirect to HTTPS: put it behind a proxy that ends TLS. Webhooks and preview were tried with the published site behind a Cloudflare quick tunnel, which is such a proxy, on the machine of the host, before the starter moved to `FluentCMS.Rendering`. A deployment on a server, or behind IIS, was not tried.
 - The site expects to be at the root of its address, not under a path.
 - For webhooks, the host must reach the site over `https`.
-- For preview, the admin must be able to frame the site: set the preview template, the preview origin and `FluentCms:AdminOrigin` to the deployed addresses.
-- The visitor's browser loads images from `FluentCms:Url`, so that address must be public.
+- For preview, the admin must be able to frame the site: set the preview template, the preview origin and `FluentCms:Rendering:Preview:AdminOrigin` to the deployed addresses.
+- The visitor's browser loads images from `FluentCms:Url`, so that address must be public. If the site reads the host at a private address, set `FluentCms:Rendering:MediaUrl` to the public one.
 - The output cache is in the memory of one instance. A webhook delivery reaches one instance, so the others keep their old pages. Several instances need a shared output cache store (`IOutputCacheStore`, see [output caching](https://learn.microsoft.com/aspnet/core/performance/caching/output)), which this starter does not configure.
 
 ## Versions and updates
@@ -441,7 +449,7 @@ dotnet format --verify-no-changes
 dotnet build -c Release -warnaserror
 ```
 
-Keep `FluentCMS.Client` and the tool at the version of your host: merge an update of them from Dependabot only once your host has that version. To move them, change the version in `Directory.Packages.props`, then update the tool and the lock file, commit, and generate `Cms/` again:
+Keep `FluentCMS.Client`, `FluentCMS.Rendering` and the tool at the version of your host, all three the same: merge an update of them from Dependabot only once your host has that version. To move them, change the versions in `Directory.Packages.props`, then update the tool and the lock file, commit, and generate `Cms/` again:
 
 ```bash
 dotnet tool update fluentcms.cli --version <version>
@@ -460,13 +468,15 @@ curl -sL https://github.com/tailwindlabs/tailwindcss/releases/download/v<version
 
 ## Troubleshooting
 
-**Port 5100 is taken.** The site stops with `Failed to bind to address http://127.0.0.1:5100: address already in use.` Choose another port, and use it in the preview origin, the preview template and the webhook's address:
+**Port 5100 is taken.** The site stops with `Failed to bind to address http://127.0.0.1:5100: address already in use.` Choose another port, and use it in `FluentCms:Rendering:Origin`, the preview origin, the preview template and the webhook's address:
 
 ```bash
 dotnet run -- --urls http://localhost:5101
 ```
 
 **The site stops at start with `The setting FluentCms:Url is missing or invalid`, or the same for `FluentCms:Key`.** Set the named setting in user secrets or in its environment variable. User secrets are read in the Development environment only, which `dotnet run` uses.
+
+**The site stops at start with `FluentCms:Rendering:Origin is not set`.** Set `FluentCms__Rendering__Origin` to the public origin of the site. `appsettings.Development.json` has it for `dotnet run` only.
 
 **`docker compose ps` shows the host as unhealthy.** Look in `docker compose logs cms`. `The certificate data cannot be read with the provided password` means that `CERT_PASSWORD` in `.env` is not the password of `fluentcms-cert.pfx`: delete the file, export the certificate again with the password of `.env`, then run `docker compose up -d`. `Access to the path '/certs/https.pfx' is denied` means that the container cannot read the file: run `chmod 644 fluentcms-cert.pfx`, then `docker compose restart`.
 

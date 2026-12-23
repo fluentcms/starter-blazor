@@ -2,26 +2,24 @@
 
 Instructions for a coding agent working in this project, a site made from [starter-blazor](https://github.com/fluentcms/starter-blazor). [README.md](README.md) covers the same topics in more detail.
 
-It is a Blazor Web App on .NET 10 with static server-side rendering only, styled with Tailwind CSS v4, that reads content of a [FluentCMS](https://github.com/fluentcms/FluentCMS) host through its Delivery API with `FluentCMS.Client`. It previews drafts inside the FluentCMS admin and evicts its output cache when the host's webhook says so. It has pages for the articles of the Blog sample.
+It is a Blazor Web App on .NET 10 with static server-side rendering only, styled with Tailwind CSS v4, that reads content of a [FluentCMS](https://github.com/fluentcms/FluentCMS) host through its Delivery API with `FluentCMS.Client`. The package `FluentCMS.Rendering` renders rich text, images and the SEO tags, and serves the sitemap, `robots.txt` and the draft preview. The site previews drafts inside the FluentCMS admin and evicts its output cache when the host's webhook says so. It has pages for the articles of the Blog sample.
 
 ## Layout
 
 | Path | Holds |
 | --- | --- |
-| `Program.cs` | the services, the middleware order and the endpoints |
+| `Program.cs` | the services, the paths of the content types, the middleware order and the endpoints |
 | `Components/Pages/` | the routable pages: the article list and its further pages (`ArticleListPage.razor`), an article (`ArticlePage.razor`), the home redirect, not found and error |
-| `Components/Articles/` | the article's parts: `ArticleView.razor`, the sections, the images, the language links and the rich text (`RichText.cs`) |
-| `Components/Preview/` | the draft article, the preview banner and the script of the bridge |
-| `Components/App.razor`, `Components/Routes.razor`, `Components/Layout/`, `Components/_Imports.razor` | the document, the router, the layout and the shared `using` lines |
-| `Articles/` | every read of the host (`ArticleReader.cs`), the images' URLs (`CmsMedia.cs`) and the article's paths (`ArticlePaths.cs`) |
-| `Infrastructure/` | the settings and the two HTTP clients, the output cache policy (`PageCache.cs`), the cache tags (`CacheTags.cs`) and the locales (`Locales.cs`) |
-| `Preview/` | `/api/preview` and `/api/preview/exit` (`PreviewEndpoints.cs`), the session and its cookie, the response headers (`PreviewHeaders.cs`), `AdminOrigin.cs` and `DraftLoader.cs` |
+| `Components/Articles/` | the article's parts: `ArticleView.razor`, the sections, the language links and the rich text's blocks, nodes and class names (`ArticleRichText.cs`) |
+| `Components/Preview/` | the preview banner |
+| `Components/App.razor`, `Components/Routes.razor`, `Components/Layout/`, `Components/_Imports.razor` | the document, the router, the layout with the sizes of its images (`ImageSizes.cs`), and the shared `using` lines |
+| `Articles/` | every read of an article, draft or published (`ArticleReader.cs`), and the article's paths (`ArticlePaths.cs`) |
+| `Infrastructure/` | the settings and the client of the host, the output cache policy (`PageCache.cs`), the cache tags (`CacheTags.cs`) and the `frame-ancestors` header (`FrameAncestors.cs`) |
 | `Webhooks/` | `POST /api/revalidate` (`WebhookEndpoint.cs`) and the signature check (`WebhookSignature.cs`) |
 | `Cms/` | the classes generated from the host's schema |
-| `wwwroot/preview-bridge.js` | the page's side of the admin's preview messages |
 | `Styles/app.css` | the source of the stylesheet |
 | `build/Tailwind.targets` | downloads the Tailwind CLI and builds `wwwroot/app.css` |
-| `appsettings.json`, `Properties/launchSettings.json` | the logging levels, and the address `http://localhost:5100` of `dotnet run` |
+| `appsettings.json`, `Properties/launchSettings.json` | the logging levels and the site's locales, and the address `http://localhost:5100` of `dotnet run` |
 | `Site.csproj`, `Directory.Packages.props`, `packages.lock.json` | the project, the package versions and their lock file |
 | `.config/dotnet-tools.json`, `global.json`, `.markdownlint-cli2.jsonc`, `.github/` | the `fluentcms` tool, the SDK version, the Markdown lint rules, CI and Dependabot |
 
@@ -43,10 +41,13 @@ dotnet fluentcms generate csharp --namespace Site.Cms --output Cms --url <host o
 
 - `Cms/` is generated. Never edit it; change the content types on the host and generate it again.
 - The delivery key and the webhook secret stay on the server. A preview token reaches the browser only in the preview link and in an `HttpOnly` cookie. Add nothing interactive without a reason, and never give interactive code a key.
-- Every cached page carries the tags of each content type it reads or populates (`CacheTags.cs`), or the webhook cannot reach it. It is cached through the policy of `PageCache.cs`, which adds `*`, the tag that evicts every page.
+- Every cached page carries the tags of each content type it reads or populates (`CacheTags.cs`), or the webhook cannot reach it. It is cached through the policy of `PageCache.cs`, which adds `*`, the tag that evicts every page. The sitemap has the tag `sitemap` in its place, so what evicts every page evicts both.
 - A cached page must not use `[StreamRendering]`.
+- Class names stay in `Components/`, the only folder Tailwind reads.
 - Nothing reads the host at build time: `dotnet build` must pass with no settings and no host.
-- The preview endpoint proves the token by reading the draft before it sets the cookie. A preview token is never sent together with the key, and the site's code never logs it.
+- A draft is read through `IPreviewContext` only, which sends the preview token and never the key with it. The site's code never logs the token.
+- Every answer carries `frame-ancestors`, from `FrameAncestors.cs`; the package sets it on preview answers only.
+- `FluentCMS.Client`, `FluentCMS.Rendering` and the `fluentcms` tool stay at one version, the host's.
 - The webhook endpoint checks the signature over the raw bytes before it parses them.
 - Every dependency is pinned to an exact version, and `packages.lock.json` changes with it. Do not add one without saying so.
 - Facts about Blazor and ASP.NET Core come from the documentation of .NET 10, not from memory.

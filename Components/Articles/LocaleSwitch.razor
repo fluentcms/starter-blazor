@@ -1,6 +1,8 @@
-@* Slugs holds the slug of the shown article per locale; a locale without one links to its list. *@
+@* Translations are the shown article in the other locales; a locale without one links to its list. *@
+@inject IOptions<RenderingOptions> Rendering
+
 <nav aria-label="Language" class="mb-8 flex justify-end gap-3 text-sm uppercase">
-    @foreach (var locale in Locales.All)
+    @foreach (var locale in Rendering.Value.Locales)
     {
         if (locale == Current)
         {
@@ -8,7 +10,9 @@
         }
         else
         {
-            var href = Slugs?.GetValueOrDefault(locale) is { } slug ? ArticlePaths.Article(locale, slug) : ArticlePaths.List(locale);
+            var href = Translations?.FirstOrDefault(article => article.Locale == locale)?.Slug is { } slug
+                ? ArticlePaths.Article(locale, slug)
+                : ArticlePaths.List(locale);
             <a href="@href" hreflang="@locale" class="text-blue-700 underline">@locale</a>
         }
     }
@@ -19,5 +23,5 @@
     public string Current { get; set; } = "";
 
     [Parameter]
-    public IReadOnlyDictionary<string, string>? Slugs { get; set; }
+    public IReadOnlyList<Article>? Translations { get; set; }
 }

@@ -4,6 +4,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    groups:
+      # FluentCMS.Client, FluentCMS.Rendering and the tool share the version of the host.
+      fluentcms:
+        patterns: ["FluentCMS.*"]
     ignore:
       # The Blazor script follows the major version of the target framework.
       - dependency-name: Microsoft.AspNetCore.App.Internal.Assets
