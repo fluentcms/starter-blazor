@@ -13,11 +13,12 @@ It is a Blazor Web App on .NET 10 with static server-side rendering only, styled
 | `Components/Articles/` | the article's parts: `ArticleView.razor`, the sections, the language links and the rich text's blocks, nodes and class names (`ArticleRichText.cs`) |
 | `Components/Preview/` | the preview banner |
 | `Components/App.razor`, `Components/Routes.razor`, `Components/Layout/`, `Components/_Imports.razor` | the document, the router, the layout with the sizes of its images (`ImageSizes.cs`), and the shared `using` lines |
-| `Articles/` | every read of an article, draft or published (`ArticleReader.cs`), and the article's paths (`ArticlePaths.cs`) |
-| `Infrastructure/` | the settings and the client of the host, the output cache policy (`PageCache.cs`), the cache tags (`CacheTags.cs`) and the `frame-ancestors` header (`FrameAncestors.cs`) |
+| `Articles/` | every read of an article, draft or published (`ArticleReader.cs`), the article's paths (`ArticlePaths.cs`) and the redirect to them from another letter case or a last slash (`CanonicalPaths.cs`) |
+| `Infrastructure/` | the settings and the client of the host, the output cache policy (`PageCache.cs`), the cache tags (`CacheTags.cs`), the security headers (`SecurityHeaders.cs`) and the page not found for every method (`NotFoundPage.cs`) |
 | `Webhooks/` | `POST /api/revalidate` (`WebhookEndpoint.cs`) and the signature check (`WebhookSignature.cs`) |
 | `Cms/` | the classes generated from the host's schema |
-| `Styles/app.css` | the source of the stylesheet |
+| `Styles/app.css`, `wwwroot/favicon.svg` | the source of the stylesheet, and the favicon |
+| `tests/Site.Tests/` | the tests, which run the site in memory on a stub of the host (`SiteFactory.cs`) |
 | `build/Tailwind.targets` | downloads the Tailwind CLI and builds `wwwroot/app.css` |
 | `appsettings.json`, `Properties/launchSettings.json` | the logging levels and the site's locales, and the address `http://localhost:5100` of `dotnet run` |
 | `Site.csproj`, `Directory.Packages.props`, `packages.lock.json` | the project, the package versions and their lock file |
@@ -30,12 +31,14 @@ dotnet restore --locked-mode
 dotnet run
 dotnet format --verify-no-changes
 dotnet build -c Release -warnaserror
+dotnet format tests/Site.Tests --verify-no-changes
+dotnet test --project tests/Site.Tests -c Release
 dotnet tool restore
 dotnet fluentcms generate csharp --namespace Site.Cms --output Cms --project <host project folder>
 dotnet fluentcms generate csharp --namespace Site.Cms --output Cms --url <host origin>
 ```
 
-`dotnet run` needs `FluentCms:Url` and `FluentCms:Key`, in user secrets or the environment. The `--url` form reads a management key from `FLUENTCMS_TOKEN`. Add `--check` to fail on a stale file without writing it. There are no tests; run the format check and the build before you say a change works.
+`dotnet run` needs `FluentCms:Url` and `FluentCms:Key`, in user secrets or the environment. The `--url` form reads a management key from `FLUENTCMS_TOKEN`. Add `--check` to fail on a stale file without writing it. The tests need no host and no settings. Run the format checks, the build and the tests before you say a change works, and add a test for a change of behaviour.
 
 ## Rules that are easy to break
 
@@ -46,10 +49,13 @@ dotnet fluentcms generate csharp --namespace Site.Cms --output Cms --url <host o
 - Class names stay in `Components/`, the only folder Tailwind reads.
 - Nothing reads the host at build time: `dotnet build` must pass with no settings and no host.
 - A draft is read through `IPreviewContext` only, which sends the preview token and never the key with it. The site's code never logs the token.
-- Every answer carries `frame-ancestors`, from `FrameAncestors.cs`; the package sets it on preview answers only.
+- Every answer carries `frame-ancestors`, `X-Content-Type-Options` and `Referrer-Policy`, from `SecurityHeaders.cs`; the package sets the first and a stricter `Referrer-Policy` on preview answers only.
+- A cached page has one address: `CanonicalPaths.cs` runs before the output cache and redirects every other form of its path. Add a new page there.
+- Pages answer `HEAD` through the metadata that `Program.cs` puts on `MapRazorComponents`.
+- A change of a media file evicts every page, since pages carry no tag of their images.
 - `FluentCMS.Client`, `FluentCMS.Rendering` and the `fluentcms` tool stay at one version, the host's.
 - The webhook endpoint checks the signature over the raw bytes before it parses them.
-- Every dependency is pinned to an exact version, and `packages.lock.json` changes with it. Do not add one without saying so.
+- Every dependency is pinned to an exact version, and the `packages.lock.json` of the site and of the tests change with it. Do not add one without saying so.
 - Facts about Blazor and ASP.NET Core come from the documentation of .NET 10, not from memory.
 
 ## More

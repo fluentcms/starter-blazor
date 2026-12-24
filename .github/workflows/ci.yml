@@ -12,8 +12,14 @@ permissions:
 
 jobs:
   build:
-    name: build
-    runs-on: ubuntu-latest
+    # The branch rules of main ask for the check "build", which is the one on Linux.
+    name: ${{ matrix.os == 'ubuntu-latest' && 'build' || format('build ({0})', matrix.os) }}
+    # Tailwind has a CLI of its own for each system.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -22,3 +28,23 @@ jobs:
       - run: dotnet restore --locked-mode
       - run: dotnet format --verify-no-changes --no-restore
       - run: dotnet build -c Release -warnaserror --no-restore
+      - run: dotnet restore tests/Site.Tests --locked-mode
+      - run: dotnet format tests/Site.Tests --verify-no-changes --no-restore
+      - run: dotnet test --project tests/Site.Tests -c Release --no-restore
+      - name: Publish the site, start it and request what needs no host
+        shell: bash
+        env:
+          ASPNETCORE_URLS: http://127.0.0.1:5100
+          FluentCms__Url: https://cms.example.test
+          FluentCms__Key: unused
+          FluentCms__Rendering__Origin: https://site.example.test
+        run: |
+          dotnet publish -c Release --no-restore
+          cd bin/Release/net10.0/publish
+          dotnet Site.dll &
+          trap "kill $!" EXIT
+          curl -sS --fail --retry 30 --retry-delay 1 --retry-connrefused http://127.0.0.1:5100/robots.txt
+          curl -sS --fail -o /dev/null http://127.0.0.1:5100/app.css
+          test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:5100/missing)" = 404
+      - run: npx --yes markdownlint-cli2@0.25.0 "**/*.md"
+        if: runner.os == 'Linux'

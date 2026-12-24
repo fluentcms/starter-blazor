@@ -27,6 +27,16 @@ public static class FluentCmsServiceCollectionExtensions
         return services;
     }
 
+    // Not refused: a host on the same private network is a fair setup.
+    public static void WarnOfUnencryptedKey(this WebApplication app)
+    {
+        var url = app.Services.GetRequiredService<IOptions<FluentCmsOptions>>().Value.Url!;
+        if (!app.Environment.IsDevelopment() && new Uri(url).Scheme == Uri.UriSchemeHttp)
+        {
+            app.Logger.LogWarning("FluentCms:Url is an http address, so the site sends FluentCms:Key to the host unencrypted. Use https unless the network between them is private.");
+        }
+    }
+
     private static bool IsHttpUrl(string? value) =>
         Uri.TryCreate(value, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 

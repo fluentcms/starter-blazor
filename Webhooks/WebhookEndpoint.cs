@@ -27,7 +27,7 @@ public static partial class WebhookEndpoint
         app.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(WebhookEndpoint))
             .LogInformation("FluentCms:WebhookSecret is not set, so {Path} answers 404.", Path);
 
-        // Mapped all the same: a POST that finds no endpoint gets the page not found, whose antiforgery check makes it a 400.
+        // Mapped all the same, so that the host's delivery log shows the reason and not a page.
         return app.MapPost(Path, () => Error(StatusCodes.Status404NotFound, "Webhook not configured.")).DisableAntiforgery();
     }
 
@@ -98,6 +98,13 @@ public static partial class WebhookEndpoint
             return await EvictAsync(cache, [CacheTags.TypeTag(type), CacheTags.EntryTag(type, Guid.Parse(documentId))]);
         }
 
+        // The media events that change what a page shows; an upload or a move to another folder does not. Pages are not tagged
+        // with their images, so every page goes. The sitemap has none.
+        if (payload.Event is "media.updated" or "media.replaced" or "media.deleted")
+        {
+            return await EvictAsync(cache, [CacheTags.AllPages]);
+        }
+
         if (payload.Event == "cache.invalidated")
         {
             if (payload.Tags is null && payload.Types is null)
@@ -117,11 +124,20 @@ public static partial class WebhookEndpoint
                 .Take(MaxCacheTypes + 1)];
 
             // Past the limit one tag on every page evicts them all, so that no type is left stale. The sitemap has its own.
-            return await EvictAsync(cache, types.Length > MaxCacheTypes ? [CacheTags.AllPages, CacheTags.Sitemap] : types);
+            if (types.Length > MaxCacheTypes)
+            {
+                return await EvictAsync(cache, [CacheTags.AllPages, CacheTags.Sitemap]);
+            }
+
+            return await EvictAsync(cache, (payload.Tags ?? []).Any(IsMediaTag) ? [CacheTags.AllPages, .. types] : types);
         }
 
         return Results.Json(new { ignored = payload.Event[..Math.Min(payload.Event.Length, MaxEventLength)] });
     }
+
+    // The host's `media:<id>` of an asset and `media-presets:<site id>` of the sizes its images are served in.
+    private static bool IsMediaTag(string tag) =>
+        tag.StartsWith("media:", StringComparison.Ordinal) || tag.StartsWith("media-presets:", StringComparison.Ordinal);
 
     private static IResult Error(int status, string error) => Results.Json(new { error }, statusCode: status);
 
