@@ -28,7 +28,7 @@ Take one of the two paths. Keep the host in a folder of its own, beside the site
 ### From the template
 
 ```bash
-dotnet new install FluentCMS.Templates@1.2.0
+dotnet new install FluentCMS.Templates@1.3.0
 dotnet new fluentcms -n BlogHost --sample blog
 cd BlogHost
 dotnet dev-certs https --trust
@@ -80,7 +80,7 @@ Add a `compose.yaml` beside it:
 ```yaml
 services:
   cms:
-    image: ghcr.io/fluentcms/fluentcms:1.2.0
+    image: ghcr.io/fluentcms/fluentcms:1.3.0
     ports:
       - "127.0.0.1:8080:8080"
       - "127.0.0.1:8443:8443"
