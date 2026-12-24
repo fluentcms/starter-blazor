@@ -15,9 +15,21 @@ public static partial class WebhookEndpoint
     private const int MaxBodyBytes = 1024 * 1024;
     private const int MaxCacheTypes = 100;
     private const int MaxEventLength = 64;
+    private const string Path = "/api/revalidate";
 
-    public static IEndpointConventionBuilder MapWebhook(this IEndpointRouteBuilder app) =>
-        app.MapPost("/api/revalidate", HandleAsync).DisableAntiforgery();
+    public static IEndpointConventionBuilder MapWebhook(this IEndpointRouteBuilder app)
+    {
+        if (!string.IsNullOrEmpty(app.ServiceProvider.GetRequiredService<IOptions<FluentCmsOptions>>().Value.WebhookSecret))
+        {
+            return app.MapPost(Path, HandleAsync).DisableAntiforgery();
+        }
+
+        app.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(WebhookEndpoint))
+            .LogInformation("FluentCms:WebhookSecret is not set, so {Path} answers 404.", Path);
+
+        // Mapped all the same: a POST that finds no endpoint gets the page not found, whose antiforgery check makes it a 400.
+        return app.MapPost(Path, () => Error(StatusCodes.Status404NotFound, "Webhook not configured.")).DisableAntiforgery();
+    }
 
     private static async Task<IResult> HandleAsync(
         HttpRequest request, IOptions<FluentCmsOptions> options, IOutputCacheStore cache, ILoggerFactory loggers)
@@ -28,13 +40,6 @@ public static partial class WebhookEndpoint
         var delivery = !request.Headers.TryGetValue("X-FluentCMS-Delivery", out var deliveryHeader) ? "none"
             : DeliveryPattern().IsMatch(deliveryHeader.ToString()) ? deliveryHeader.ToString()
             : "invalid";
-
-        var secret = options.Value.WebhookSecret;
-        if (string.IsNullOrEmpty(secret))
-        {
-            logger.LogError("Webhook delivery {Delivery} refused: FluentCms:WebhookSecret is not set.", delivery);
-            return Error(StatusCodes.Status500InternalServerError, "Webhook not configured.");
-        }
 
         var signatureHeader = request.Headers["X-FluentCMS-Signature"];
         var signature = WebhookSignature.Parse(signatureHeader.Count == 1 ? signatureHeader[0] : null);
@@ -65,7 +70,7 @@ public static partial class WebhookEndpoint
             return Error(StatusCodes.Status413PayloadTooLarge, "Body too large.");
         }
 
-        if (!WebhookSignature.Matches(signature, body, secret))
+        if (!WebhookSignature.Matches(signature, body, options.Value.WebhookSecret!))
         {
             return Refuse(logger, delivery, "mismatch");
         }
@@ -81,7 +86,8 @@ public static partial class WebhookEndpoint
             return Results.Json(new { ok = true });
         }
 
-        if (payload.Event.StartsWith("content.", StringComparison.Ordinal))
+        // The content events that change what is published; the others, such as content.draft_saved, are ignored below.
+        if (payload.Event is "content.published" or "content.unpublished" or "content.trashed" or "content.restored" or "content.purged")
         {
             if (payload.Type is not { } type || !TypePattern().IsMatch(type)
                 || payload.DocumentId is not { } documentId || !IdPattern().IsMatch(documentId))

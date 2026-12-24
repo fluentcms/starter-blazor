@@ -6,3 +6,17 @@
 <p class="mt-4">
     <a href="" class="text-blue-700 underline">Go to the home page</a>
 </p>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    // Shown for another address, the page keeps the status that led to it, such as a 405; at its own it would be a 200.
+    protected override void OnInitialized()
+    {
+        if (HttpContext is { Response.StatusCode: StatusCodes.Status200OK })
+        {
+            HttpContext.Response.StatusCode = StatusCodes.Status404NotFound;
+        }
+    }
+}

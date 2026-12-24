@@ -12,14 +12,18 @@ builder.Services.AddRazorComponents();
 builder.Services.AddFluentCms();
 builder.Services.AddFluentCmsRendering(rendering =>
 {
-    // Images load from the host the site reads, unless the settings name another address for the visitor's browser.
-    if (string.IsNullOrEmpty(rendering.MediaUrl))
-    {
-        rendering.MediaUrl = builder.Configuration["FluentCms:Url"];
-    }
-
     rendering.Routes.Map("article", ["slug"], ArticlePaths.Of).Sitemap = true;
     ArticleRichText.Configure(rendering.RichText);
+});
+
+// Images load from the host the site reads, unless the settings name another address for the visitor's browser. The checked
+// options are read here, so that a wrong FluentCms:Url is not reported as a wrong MediaUrl.
+builder.Services.AddOptions<RenderingOptions>().Configure<IOptions<FluentCmsOptions>>((rendering, cms) =>
+{
+    if (string.IsNullOrEmpty(rendering.MediaUrl))
+    {
+        rendering.MediaUrl = cms.Value.Url;
+    }
 });
 builder.Services.AddFrameAncestors();
 builder.Services.AddPageCache();

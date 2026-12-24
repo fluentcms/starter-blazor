@@ -152,7 +152,7 @@ The site has five settings to fill in, in the section `FluentCms`:
 | --- | --- | --- | --- | --- |
 | `FluentCms:Url` | `FluentCms__Url` | `http://localhost:5080` | `http://localhost:8080` | the host's origin |
 | `FluentCms:Key` | `FluentCms__Key` | `<key>` | `<key>` | the delivery key |
-| `FluentCms:WebhookSecret` | `FluentCms__WebhookSecret` | `<secret>` | `<secret>` | the [webhook](#webhook)'s signing secret; empty until you add one |
+| `FluentCms:WebhookSecret` | `FluentCms__WebhookSecret` | `<secret>` | `<secret>` | the [webhook](#webhook)'s signing secret; empty until you add one, and until then `/api/revalidate` answers 404 |
 | `FluentCms:Rendering:Origin` | `FluentCms__Rendering__Origin` | `http://localhost:5100` | `http://localhost:5100` | the site's own public origin, for the canonical links and the sitemap; `appsettings.Development.json` has this value |
 | `FluentCms:Rendering:Preview:AdminOrigin` | `FluentCms__Rendering__Preview__AdminOrigin` | `https://localhost:5443` | `https://localhost:8443` | the admin's origin, for [preview](#preview); without it the site has no preview |
 
@@ -191,6 +191,8 @@ Open `http://localhost:5100`. It redirects to `/en/articles`, the list of the sa
 The sample has two published articles in `en` and one in `fr`, so the list has one page until you publish more. The further pages are `/en/articles/page/2` and on, with "Previous" and "Next" links. A page past the last one, an unknown locale or slug, and any other address answer 404 with "Page not found". When the host does not answer, a page already in the cache is still served, without its images, and any other page answers 500 with "Something went wrong".
 
 The list and article pages are in the ASP.NET Core output cache for one hour, so a change on the host shows later, or at once with a [webhook](#webhook). The cache entries are tagged `*`, `article`, `author`, `tag` and, on an article page, `article:<id>`.
+
+If the host gives an article but not an image or a linked article of its body, the page shows without the image, or with the link's text and no link. Such a page is cached for one minute (`PageCache.IncompleteLifetime`), so it is complete again within a minute after the host recovers, without a webhook. The site cannot tell a failed read from an image that is private or deleted, or a linked article that is not published, so an article with one of those is cached for one minute at a time too.
 
 The list and article pages have a title and a canonical link, and an article page also has the tags of its `seo` field and links to its other languages. `/sitemap.xml` lists the published articles, not the list pages. It is cached too, under the tags `sitemap` and `article`. `/robots.txt` names the sitemap and keeps crawlers out of the preview. Outside the Production environment it keeps them out of the whole site, unless `FluentCms:Rendering:Robots:IndexOutsideProduction` is `true`.
 
@@ -273,7 +275,7 @@ A webhook tells the site that content changed. Its target is `/api/revalidate`.
 Which events to subscribe to depends on the host's output cache (`FluentCms:Delivery:Cache:OutputCache`):
 
 - **On, the default:** subscribe to `cache.invalidated` only. The host sends it after it has cleared its own cache. In FluentCMS 1.0.0 a content event can arrive before that, and the site then caches the old page for up to an hour ([fluentcms/FluentCMS#4104](https://github.com/fluentcms/FluentCMS/issues/4104)). From 1.1.0 the host sends `content.published`, `content.unpublished`, `content.trashed` and `content.restored` only after it has cleared its cache for that change; `content.purged` does not wait. On a host with several instances and the in-memory output cache, only one instance's copies are cleared, and the others serve theirs for up to `FluentCms:Delivery:Cache:OutputCacheDuration`, one minute by default.
-- **Off:** no `cache.invalidated` is sent, so subscribe to the content events, such as `content.published`, `content.unpublished`, `content.trashed`, `content.restored` and `content.purged`.
+- **Off:** no `cache.invalidated` is sent, so subscribe to the content events that change what is published: `content.published`, `content.unpublished`, `content.trashed`, `content.restored` and `content.purged`. The site ignores every other event, such as `content.draft_saved`.
 
 The site evicts the pages of each type that a `cache.invalidated` delivery names, in `data.types` or in a type tag of `data.tags`. The sitemap is evicted with the articles. Past 100 types it evicts every page and the sitemap, through the tags `*` and `sitemap`. From FluentCMS 1.1.0, `data.types` names every content type for a change of the whole site, such as its name, and the types of the entries that named a deleted asset, so such a change shows on the next request. A 1.0.0 host does not send `data.types`, and there such a change shows when the cache lifetime ends (`PageCache.Lifetime`, one hour). Pages are not tagged with their images, so another change of a media file, such as a replaced file, can show only then too. If a page is being rendered when a delivery arrives, the old page can stay cached until the lifetime ends.
 
@@ -338,8 +340,8 @@ Now change an article and publish it: the site shows the change on the next requ
 | 200 | handled, or an event the site ignores |
 | 400 | a body the site could not read, or a signed body it cannot use |
 | 401 | missing, wrong or stale signature: check the secret, and the clocks of both machines |
+| 404 | `FluentCms:WebhookSecret` is not set on the site, which also says so in its log at start |
 | 413 | body over 1 MiB |
-| 500 | `FluentCms:WebhookSecret` is not set on the site |
 
 The endpoint checks the signature over the raw body before it reads it as JSON, and refuses a signature whose time is more than five minutes from the site's clock. Evicting twice does no harm, so the endpoint is idempotent and keeps no store of `X-FluentCMS-Delivery` ids.
 
@@ -427,6 +429,7 @@ dotnet Site.dll
 Without `ASPNETCORE_URLS` the published site listens on `http://localhost:5000`. A published site does not read user secrets. The build needs no FluentCMS host.
 
 - The site speaks plain HTTP here and does not redirect to HTTPS: put it behind a proxy that ends TLS. Webhooks and preview were tried with the published site behind a Cloudflare quick tunnel, which is such a proxy, on the machine of the host, before the starter moved to `FluentCMS.Rendering`. A deployment on a server, or behind IIS, was not tried.
+- Behind such a proxy the site sees `http` and the proxy's address in each request. Its own pages do not depend on that: links and redirects are relative, and the canonical links and the sitemap use `FluentCms:Rendering:Origin`. Code you add may need the visitor's scheme and address, such as a sign-in, a redirect to HTTPS or `NavigationManager.NavigateTo`, which redirects to an absolute URL. For that, set `ASPNETCORE_FORWARDEDHEADERS_ENABLED` to `true`: the site then takes the scheme from `X-Forwarded-Proto` and the address from `X-Forwarded-For`. It takes the host from `Host`, which the proxy must pass on, and does not read `X-Forwarded-Host`. The setting trusts these headers from every caller, so it is safe only when nothing but the proxy can reach the site, and the proxy sets the headers itself in place of those a visitor sent. Otherwise leave it off, and call `UseForwardedHeaders` first in `Program.cs` with the proxy's address in `KnownProxies` (see [proxy servers and load balancers](https://learn.microsoft.com/aspnet/core/host-and-deploy/proxy-load-balancer)).
 - The site expects to be at the root of its address, not under a path.
 - For webhooks, the host must reach the site over `https`.
 - For preview, the admin must be able to frame the site: set the preview template, the preview origin and `FluentCms:Rendering:Preview:AdminOrigin` to the deployed addresses.
@@ -449,7 +452,7 @@ dotnet format --verify-no-changes
 dotnet build -c Release -warnaserror
 ```
 
-Keep `FluentCMS.Client`, `FluentCMS.Rendering` and the tool at the version of your host, all three the same: merge an update of them from Dependabot only once your host has that version. To move them, change the versions in `Directory.Packages.props`, then update the tool and the lock file, commit, and generate `Cms/` again:
+Keep `FluentCMS.Client`, `FluentCMS.Rendering` and the tool at the version of your host, all three the same, and move them by hand once your host has the new version. A pull request of Dependabot for them is a notice only: it may leave out the tool, and it does not generate `Cms/` again. To move them, change the versions in `Directory.Packages.props`, then update the tool and the lock file, commit, and generate `Cms/` again:
 
 ```bash
 dotnet tool update fluentcms.cli --version <version>

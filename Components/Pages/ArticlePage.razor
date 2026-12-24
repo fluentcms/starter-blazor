@@ -7,7 +7,7 @@
 
 @if (read is not null)
 {
-    @if (Preview.IsActive)
+    @if (Preview.IsActive && Rendering.Value.Preview.AdminOrigin is not null)
     {
         <PreviewBanner ArticleId="read.Article.Id" Locale="@Locale" IsDraft="read.IsDraft" />
     }

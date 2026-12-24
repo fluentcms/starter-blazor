@@ -1,8 +1,11 @@
 @page "/"
 @inject IOptions<RenderingOptions> Rendering
-@inject NavigationManager Navigation
 
 @code {
-    // The first locale is the site's default.
-    protected override void OnInitialized() => Navigation.NavigateTo(ArticlePaths.List(Rendering.Value.Locales[0]));
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    // The first locale is the site's default. NavigationManager would redirect to an absolute URL, whose scheme is http
+    // behind a proxy that ends TLS.
+    protected override void OnInitialized() => HttpContext.Response.Redirect(ArticlePaths.List(Rendering.Value.Locales[0]));
 }

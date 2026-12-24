@@ -12,6 +12,9 @@ public static class PageCache
 
     public static readonly TimeSpan Lifetime = TimeSpan.FromHours(1);
 
+    // Of a page that shows without a part that the host may still give.
+    public static readonly TimeSpan IncompleteLifetime = TimeSpan.FromMinutes(1);
+
     private const string EnhancedNavigationHeader = "blazor-enhanced-nav";
 
     public static IServiceCollection AddPageCache(this IServiceCollection services) =>
@@ -62,6 +65,14 @@ public static class PageCache
         foreach (var tag in tags)
         {
             cache.Tags.Add(tag);
+        }
+    }
+
+    public static void ShortenLifetime(HttpContext? context)
+    {
+        if (context?.Features.Get<IOutputCacheFeature>()?.Context is { } cache)
+        {
+            cache.ResponseExpirationTimeSpan = IncompleteLifetime;
         }
     }
 }

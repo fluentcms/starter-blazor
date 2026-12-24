@@ -16,6 +16,14 @@
 
     private string? RequestId { get; set; }
 
-    protected override void OnInitialized() =>
+    protected override void OnInitialized()
+    {
         RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+
+        // Requested at its own address, and not shown for an exception, the page would be a 200.
+        if (HttpContext is { Response.StatusCode: StatusCodes.Status200OK })
+        {
+            HttpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        }
+    }
 }
