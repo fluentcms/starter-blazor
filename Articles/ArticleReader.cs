@@ -65,10 +65,23 @@ public sealed class ArticleReader(
 
         PageCache.AddTags(httpContextAccessor.HttpContext, EntryTag("article", article.Id));
 
-        var references = richText.LoadAsync(RichTextReferences.Find(article.Body), locale, cancellationToken);
+        var named = RichTextReferences.Find(article.Body);
+        var references = richText.LoadAsync(named, locale, cancellationToken);
         var translations = ReadTranslationsAsync(article.Id, locale, cancellationToken);
-        return new ArticleRead(article, draft is not null, await references, await translations);
+        var read = new ArticleRead(article, draft is not null, await references, await translations);
+        if (!IsComplete(named, read.References))
+        {
+            PageCache.ShortenLifetime(httpContextAccessor.HttpContext);
+        }
+
+        return read;
     }
+
+    // RichTextLoader leaves out an image or a link that it could not read, and does not tell a read that failed, which may
+    // work in a moment, from a private image or an unpublished article.
+    private static bool IsComplete(RichTextReferences named, ResolvedReferences references) =>
+        named.Media.All(id => references.ImageOf(id) is not null)
+        && (!named.Entries.TryGetValue("article", out var articles) || articles.All(id => references.PathOf("article", id) is not null));
 
     private async Task<Article?> GetPublishedAsync(string slug, ContentQuery query, CancellationToken cancellationToken)
     {
