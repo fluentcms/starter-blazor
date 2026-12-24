@@ -156,7 +156,7 @@ The site has five settings to fill in, in the section `FluentCms`:
 | `FluentCms:Rendering:Origin` | `FluentCms__Rendering__Origin` | `http://localhost:5100` | `http://localhost:5100` | the site's own public origin, for the canonical links and the sitemap; `appsettings.Development.json` has this value |
 | `FluentCms:Rendering:Preview:AdminOrigin` | `FluentCms__Rendering__Preview__AdminOrigin` | `https://localhost:5443` | `https://localhost:8443` | the admin's origin, for [preview](#preview); without it the site has no preview |
 
-`FluentCms:Url`, `FluentCms:Key` and `FluentCms:Rendering:Origin` are required; the site does not start without them. The site's locales are in `FluentCms:Rendering:Locales` of `appsettings.json`, the default one first. The other settings of `FluentCms:Rendering` are in the [package's README](https://github.com/fluentcms/FluentCMS/blob/main/src/FluentCMS.Rendering/README.md), such as `MediaUrl`, the address of the images, which is `FluentCms:Url` here unless you set it. On your machine, keep the settings in [user secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets), which are outside the project folder. Never put the key or the webhook secret in `appsettings.json`.
+`FluentCms:Url`, `FluentCms:Key` and `FluentCms:Rendering:Origin` are required; the site does not start without them. The key is sent to `FluentCms:Url` with each read, so outside the Development environment the site logs a warning at start when that address is `http`: use `https`, unless the network between the two is private. The site's locales are in `FluentCms:Rendering:Locales` of `appsettings.json`, the default one first. The other settings of `FluentCms:Rendering` are in the [package's README](https://github.com/fluentcms/FluentCMS/blob/main/src/FluentCMS.Rendering/README.md), such as `MediaUrl`, the address of the images, which is `FluentCms:Url` here unless you set it. On your machine, keep the settings in [user secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets), which are outside the project folder. Never put the key or the webhook secret in `appsettings.json`.
 
 Every copy of this starter, and every repository made from it, has the same `UserSecretsId` in `Site.csproj`, so two copies on one machine share these values. If you have another copy, change the id before you run the commands below, or they overwrite its values.
 
@@ -188,13 +188,17 @@ dotnet run
 
 Open `http://localhost:5100`. It redirects to `/en/articles`, the list of the sample's articles, ten to a page. Open an article, and switch to `fr` with the language links. Images load in the visitor's browser from `FluentCms:Url`, in the width that fits the page (`srcset`); private media is not shown.
 
-The sample has two published articles in `en` and one in `fr`, so the list has one page until you publish more. The further pages are `/en/articles/page/2` and on, with "Previous" and "Next" links. A page past the last one, an unknown locale or slug, and any other address answer 404 with "Page not found". When the host does not answer, a page already in the cache is still served, without its images, and any other page answers 500 with "Something went wrong".
+The sample has two published articles in `en` and one in `fr`, so the list has one page until you publish more. The further pages are `/en/articles/page/2` and on, with "Previous" and "Next" links. A page past the last one, an unknown locale or slug, and any other address answer 404 with "Page not found", whatever the method of the request. A `HEAD` on a page answers as a `GET` without the body. When the host does not answer, a page already in the cache is still served, without its images, and any other page answers 500 with "Something went wrong".
 
 The list and article pages are in the ASP.NET Core output cache for one hour, so a change on the host shows later, or at once with a [webhook](#webhook). The cache entries are tagged `*`, `article`, `author`, `tag` and, on an article page, `article:<id>`.
+
+A path of these pages in another letter case or with a slash at the end, such as `/en/Articles/hello/`, redirects (301) to the one that the site links to, `/en/articles/hello`, before the cache and with its query string. A locale keeps the case of the settings, such as `fr-CA`; slugs are lower case in FluentCMS.
 
 If the host gives an article but not an image or a linked article of its body, the page shows without the image, or with the link's text and no link. Such a page is cached for one minute (`PageCache.IncompleteLifetime`), so it is complete again within a minute after the host recovers, without a webhook. The site cannot tell a failed read from an image that is private or deleted, or a linked article that is not published, so an article with one of those is cached for one minute at a time too.
 
 The list and article pages have a title and a canonical link, and an article page also has the tags of its `seo` field and links to its other languages. `/sitemap.xml` lists the published articles, not the list pages. It is cached too, under the tags `sitemap` and `article`. `/robots.txt` names the sitemap and keeps crawlers out of the preview. Outside the Production environment it keeps them out of the whole site, unless `FluentCms:Rendering:Robots:IndexOutsideProduction` is `true`.
+
+Every answer has three headers, from `Infrastructure/SecurityHeaders.cs`: `Content-Security-Policy` with `frame-ancestors`, which lets only the admin of the [preview](#preview) frame the site, or the site itself without one; `X-Content-Type-Options: nosniff`; and `Referrer-Policy: strict-origin-when-cross-origin`, which is `no-referrer` in a preview. The favicon is `wwwroot/favicon.svg`.
 
 The build makes the stylesheet: it writes `wwwroot/app.css` from `Styles/app.css`, minified in Release. It uses the standalone CLI of Tailwind CSS. The first build downloads the CLI from its GitHub release into `.tailwind/` and checks its SHA-256; later builds work offline. Tailwind reads class names from `Components/` only. Windows on Arm runs the x64 build of the CLI, and musl Linux gets the musl builds. The site was built on Windows on Arm, Linux x64, Linux arm64, musl Linux (Alpine) on arm64, and macOS on arm64 and x64; musl Linux on x64 was not tried. `dotnet build` needs no host and no settings.
 
@@ -275,9 +279,9 @@ A webhook tells the site that content changed. Its target is `/api/revalidate`.
 Which events to subscribe to depends on the host's output cache (`FluentCms:Delivery:Cache:OutputCache`):
 
 - **On, the default:** subscribe to `cache.invalidated` only. The host sends it after it has cleared its own cache. In FluentCMS 1.0.0 a content event can arrive before that, and the site then caches the old page for up to an hour ([fluentcms/FluentCMS#4104](https://github.com/fluentcms/FluentCMS/issues/4104)). From 1.1.0 the host sends `content.published`, `content.unpublished`, `content.trashed` and `content.restored` only after it has cleared its cache for that change; `content.purged` does not wait. On a host with several instances and the in-memory output cache, only one instance's copies are cleared, and the others serve theirs for up to `FluentCms:Delivery:Cache:OutputCacheDuration`, one minute by default.
-- **Off:** no `cache.invalidated` is sent, so subscribe to the content events that change what is published: `content.published`, `content.unpublished`, `content.trashed`, `content.restored` and `content.purged`. The site ignores every other event, such as `content.draft_saved`.
+- **Off:** no `cache.invalidated` is sent, so subscribe to the events that change what is published: `content.published`, `content.unpublished`, `content.trashed`, `content.restored`, `content.purged`, `media.updated`, `media.replaced` and `media.deleted`. The site ignores every other event, such as `content.draft_saved` or `media.uploaded`.
 
-The site evicts the pages of each type that a `cache.invalidated` delivery names, in `data.types` or in a type tag of `data.tags`. The sitemap is evicted with the articles. Past 100 types it evicts every page and the sitemap, through the tags `*` and `sitemap`. From FluentCMS 1.1.0, `data.types` names every content type for a change of the whole site, such as its name, and the types of the entries that named a deleted asset, so such a change shows on the next request. A 1.0.0 host does not send `data.types`, and there such a change shows when the cache lifetime ends (`PageCache.Lifetime`, one hour). Pages are not tagged with their images, so another change of a media file, such as a replaced file, can show only then too. If a page is being rendered when a delivery arrives, the old page can stay cached until the lifetime ends.
+The site evicts the pages of each type that a `cache.invalidated` delivery names, in `data.types` or in a type tag of `data.tags`. The sitemap is evicted with the articles. Past 100 types it evicts every page and the sitemap, through the tags `*` and `sitemap`. From FluentCMS 1.1.0, `data.types` names every content type for a change of the whole site, such as its name, and the types of the entries that named a deleted asset, so such a change shows on the next request. A 1.0.0 host does not send `data.types`, and there such a change shows when the cache lifetime ends (`PageCache.Lifetime`, one hour). Pages are not tagged with their images, so a change of a media file, such as a new alternative text or a replaced file, evicts every page: that is a `media:<id>` or `media-presets:<site>` tag in `data.tags`, or one of the three media events above. If a page is being rendered when a delivery arrives, the old page can stay cached until the lifetime ends.
 
 ### A local target
 
@@ -392,7 +396,7 @@ To show a type of your own:
 1. Set the site's locales in `FluentCms:Rendering:Locales` of `appsettings.json`, the default one first. A delivery key cannot read them from the host.
 2. Add the pages in `Components/Pages/`, with `@attribute [OutputCache(PolicyName = PageCache.Policy)]` to cache them. A cached page must not use `[StreamRendering]`.
 3. Add its reads as `Articles/ArticleReader.cs` does, and register your class in `Program.cs`. Each read calls `PageCache.AddTags` with `CacheTags.TypeTag` for every type it returns or populates, and with `CacheTags.EntryTag` for the entry a page shows. The webhook can only reach a tagged page.
-4. Map the type to its path in `Program.cs`, as `rendering.Routes.Map` does for `article`. Links in rich text, the preview and, with `Sitemap = true`, the sitemap use it.
+4. Map the type to its path in `Program.cs`, as `rendering.Routes.Map` does for `article`. Links in rich text, the preview and, with `Sitemap = true`, the sitemap use it. Add its pages to `Articles/CanonicalPaths.cs`, or each letter case of their paths is a cache entry of its own.
 5. For a draft preview, read the draft with `IPreviewContext.ReadDraftAsync` before the published entry, and put `PreviewBridge` and the banner on the page, as `ArticleReader.cs` and `ArticlePage.razor` do. Add the type to the preview template of the host.
 6. In the admin, under Administration, Roles, give the key's role `content.<type>.read`.
 
@@ -438,7 +442,7 @@ Without `ASPNETCORE_URLS` the published site listens on `http://localhost:5000`.
 
 ## Versions and updates
 
-- Every package is pinned to an exact version in `Directory.Packages.props`, and `packages.lock.json` is committed.
+- Every package is pinned to an exact version in `Directory.Packages.props`, and the `packages.lock.json` of the site and of the tests are committed.
 - The `fluentcms` tool is pinned in `.config/dotnet-tools.json`.
 - `global.json` asks for the .NET SDK 10.0.100 or a later 10.0 one.
 - The Tailwind version and the SHA-256 of each platform's CLI are in `build/Tailwind.targets`.
@@ -450,14 +454,24 @@ Dependabot opens pull requests each week for the NuGet packages, the .NET SDK an
 dotnet restore --locked-mode
 dotnet format --verify-no-changes
 dotnet build -c Release -warnaserror
+dotnet restore tests/Site.Tests --locked-mode
+dotnet format tests/Site.Tests --verify-no-changes
+dotnet test --project tests/Site.Tests -c Release
+npx --yes markdownlint-cli2@0.25.0 "**/*.md"
 ```
 
-Keep `FluentCMS.Client`, `FluentCMS.Rendering` and the tool at the version of your host, all three the same, and move them by hand once your host has the new version. A pull request of Dependabot for them is a notice only: it may leave out the tool, and it does not generate `Cms/` again. To move them, change the versions in `Directory.Packages.props`, then update the tool and the lock file, commit, and generate `Cms/` again:
+CI runs on Linux, Windows and macOS. It also starts the published site and requests `/robots.txt`, the stylesheet and a missing page, which need no host. The last command needs Node, and CI runs it on Linux only.
+
+The tests start the site in memory on a stub of the FluentCMS host, so they need no host and no settings. The site does not depend on them. To do without them, delete the folder `tests/`, the package versions under "The tests only" in `Directory.Packages.props`, the `test` object in `global.json`, and the steps of `.github/workflows/ci.yml` that name `tests/Site.Tests`.
+
+Keep `FluentCMS.Client`, `FluentCMS.Rendering` and the tool at the version of your host, all three the same, and move them by hand once your host has the new version. A pull request of Dependabot for them is a notice only: it may leave out the tool, and it does not generate `Cms/` again. To move them, change the versions in `Directory.Packages.props`, then update the tool and the lock files, commit, and generate `Cms/` again:
 
 ```bash
 dotnet tool update fluentcms.cli --version <version>
-dotnet restore --force-evaluate
+dotnet restore tests/Site.Tests --force-evaluate
 ```
+
+The restore of the tests writes both lock files. Without the tests, it is `dotnet restore --force-evaluate`.
 
 Dependabot does not see the Tailwind CLI. To move it, set `TailwindVersion` in `build/Tailwind.targets` and replace every `TailwindSha256` with the value from the `sha256sums.txt` of that release:
 

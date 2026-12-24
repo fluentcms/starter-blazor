@@ -25,26 +25,33 @@ builder.Services.AddOptions<RenderingOptions>().Configure<IOptions<FluentCmsOpti
         rendering.MediaUrl = cms.Value.Url;
     }
 });
-builder.Services.AddFrameAncestors();
+builder.Services.AddSecurityHeaders();
 builder.Services.AddPageCache();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ArticleReader>();
 
 var app = builder.Build();
 
+app.WarnOfUnencryptedKey();
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
 }
-app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+app.UseNotFoundPage("/not-found");
 
 app.UseAntiforgery();
+
+app.UseCanonicalPaths();
 
 app.UsePageCache();
 
 app.MapStaticAssets();
-app.MapRazorComponents<App>();
-app.MapFluentCmsSitemap();
+
+// Razor components map GET and POST only; a HEAD is answered as a GET, and the server leaves the body out.
+app.MapRazorComponents<App>().WithMetadata(new HttpMethodMetadata([HttpMethods.Get, HttpMethods.Head, HttpMethods.Post]));
+
+app.MapFluentCmsSitemap().RefuseMethodsInEndpoint();
 app.MapFluentCmsRobots();
 app.MapWebhook();
 

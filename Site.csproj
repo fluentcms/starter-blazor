@@ -9,6 +9,8 @@
     <UserSecretsId>cc58bd29-1253-4e6f-9953-60716515753d</UserSecretsId>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+    <!-- The test project is inside the folder of this one, whose globs would take its files. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
