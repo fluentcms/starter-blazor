@@ -49,6 +49,7 @@ public static class NotFoundPage
             }
 
             context.Response.StatusCode = StatusCodes.Status405MethodNotAllowed;
+            context.Response.Headers.Allow = string.Join(", ", methods.HttpMethods);
             return Task.CompletedTask;
         };
     });

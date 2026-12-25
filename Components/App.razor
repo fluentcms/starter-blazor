@@ -1,6 +1,5 @@
-@inject IOptions<RenderingOptions> Rendering
 <!DOCTYPE html>
-<html lang="@Lang">
+<html lang="@PageLocale.Of(HttpContext)">
 
 <head>
     <meta charset="utf-8" />
@@ -24,7 +23,4 @@
 @code {
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
-
-    // The locale of the route, such as fr in /fr/articles; the default for a page without one.
-    private string Lang => HttpContext.GetRouteValue("locale") is string locale && Rendering.Value.Locales.Contains(locale) ? locale : Rendering.Value.Locales[0];
 }

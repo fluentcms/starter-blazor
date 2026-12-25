@@ -1,5 +1,6 @@
 using Shouldly;
 using Site.Articles;
+using Site.Cms;
 
 namespace Site.Tests;
 
@@ -9,6 +10,14 @@ public class ArticlePathsTests
     [InlineData(1, "/fr-CA/articles")]
     [InlineData(2, "/fr-CA/articles/page/2")]
     public void The_first_page_of_the_list_has_no_number(int page, string path) => ArticlePaths.List("fr-CA", page).ShouldBe(path);
+
+    [Fact]
+    public void An_article_with_the_slug_of_another_locale_has_no_path()
+    {
+        ArticlePaths.Article("fr", new Article { Slug = "hello" }).ShouldBe("/fr/articles/hello");
+        ArticlePaths.Article("fr", new Article { Slug = "hello", Fallbacks = new ArticleFallbacks { Slug = "en" } }).ShouldBeNull();
+        ArticlePaths.Article("fr", new Article { Slug = "" }).ShouldBeNull();
+    }
 
     [Theory]
     [InlineData("hello", "/en/articles/hello")]

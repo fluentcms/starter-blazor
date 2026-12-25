@@ -1,5 +1,6 @@
 @page "/{Locale}/articles/{Slug}"
 @attribute [OutputCache(PolicyName = PageCache.Policy)]
+@attribute [EnableRateLimiting(PageRateLimit.Policy)]
 @inject ArticleReader Reader
 @inject IPreviewContext Preview
 @inject IOptions<RenderingOptions> Rendering
@@ -15,7 +16,11 @@
     {
         <PreviewBridge />
     }
-    <LocaleSwitch Current="@Locale" Translations="read.Translations" />
+    else
+    {
+        <ArticleJsonLd Article="read.Article" Locale="@Locale" />
+    }
+    <LocaleSwitch Current="@Locale" PathOf="TranslationPath" />
     <ArticleView Article="read.Article" References="read.References" Translations="read.Translations" Locale="@Locale" />
 }
 
@@ -30,6 +35,9 @@
     private HttpContext HttpContext { get; set; } = default!;
 
     private ArticleRead? read;
+
+    private string? TranslationPath(string locale) =>
+        read?.Translations.FirstOrDefault(article => article.Locale == locale) is { } translation ? ArticlePaths.Article(locale, translation) : null;
 
     protected override async Task OnInitializedAsync()
     {

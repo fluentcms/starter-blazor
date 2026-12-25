@@ -1,0 +1,21 @@
+# Only what the site is built from.
+*
+!global.json
+!Directory.Packages.props
+!packages.lock.json
+!Site.csproj
+!Program.cs
+!appsettings.json
+!build/
+!Articles/
+!Cms/
+!Components/
+!Infrastructure/
+!Styles/
+!Webhooks/
+!wwwroot/
+
+# The build makes it.
+wwwroot/app.css
+**/.env
+**/.env.*

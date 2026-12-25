@@ -69,6 +69,8 @@ public class WebhookEndpointTests
 
     [Theory]
     [InlineData("""{ "tags": [], "types": ["article"] }""", true)]
+    [InlineData("""{ "tags": [], "types": ["tag"] }""", true)]
+    [InlineData("""{ "tags": [], "types": ["author"] }""", true)]
     [InlineData("""{ "tags": ["type:0193a0c2-5f4e-7c1d-9a3b-2b8f6e1d4c72:article"] }""", true)]
     [InlineData("""{ "tags": ["media:0193a0c2-5f4e-7c1d-9a3b-2b8f6e1d4c71"], "types": [] }""", true)]
     [InlineData("""{ "tags": ["media-presets:0193a0c2-5f4e-7c1d-9a3b-2b8f6e1d4c72"], "types": [] }""", true)]
@@ -106,7 +108,7 @@ public class WebhookEndpointTests
     {
         await using var site = new SiteFactory();
         var client = site.Browser();
-        string[] pages = ["/en/articles", "/en/articles/hello"];
+        string[] pages = ["/en/articles", "/en/articles/hello", "/en/tags/dotnet", "/en/authors/ada"];
         foreach (var page in pages)
         {
             await client.GetAsync(page, Cancellation);

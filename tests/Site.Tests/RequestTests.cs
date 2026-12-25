@@ -38,24 +38,54 @@ public class RequestTests
     [InlineData("/en/articles/hello")]
     [InlineData("/en/articles/unknown")]
     [InlineData("/missing")]
+    [InlineData("/favicon.svg")]
+    [InlineData("/sitemap.xml")]
+    [InlineData("/health")]
     public async Task Head_answers_as_get(string path)
+    {
+        // Each on a site of its own at first, so that neither is replayed from the cache, and then together on one.
+        await using var site = new SiteFactory();
+        await using var other = new SiteFactory();
+        var client = site.Browser();
+        ShouldMatch(await HeadAsync(other.Browser(), path), await GetAsync(client, path));
+        ShouldMatch(await HeadAsync(client, path), await GetAsync(client, path));
+
+        // Without the body, whose length the client would fill in where the site sent none.
+        static Task<HttpResponseMessage> GetAsync(HttpClient client, string path) =>
+            client.GetAsync(path, HttpCompletionOption.ResponseHeadersRead, Cancellation);
+
+        static void ShouldMatch(HttpResponseMessage head, HttpResponseMessage get)
+        {
+            head.StatusCode.ShouldBe(get.StatusCode);
+            head.Headers.Select(header => header.Key).ShouldBe(get.Headers.Select(header => header.Key), ignoreOrder: true);
+            head.Content.Headers.ContentType.ShouldBe(get.Content.Headers.ContentType);
+            head.Content.Headers.ContentLength.ShouldBe(get.Content.Headers.ContentLength);
+            head.Headers.Location.ShouldBe(get.Headers.Location);
+        }
+    }
+
+    [Fact]
+    public async Task Head_and_get_share_a_cache_entry()
     {
         await using var site = new SiteFactory();
         var client = site.Browser();
 
-        // Twice, so that the second is replayed from the cache where the page has one.
-        for (var time = 0; time < 2; time++)
-        {
-            var get = await client.GetAsync(path, Cancellation);
-            var head = await client.SendAsync(new HttpRequestMessage(HttpMethod.Head, path), Cancellation);
+        await HeadAsync(client, "/en/articles/hello");
+        var reads = site.Host.Reads.Count;
+        (await client.GetStringAsync("/en/articles/hello", Cancellation)).ShouldContain("</html>");
 
-            head.StatusCode.ShouldBe(get.StatusCode);
-            Names(head).ShouldBe(Names(get), ignoreOrder: true);
-            head.Content.Headers.ContentType.ShouldBe(get.Content.Headers.ContentType);
-            head.Headers.Location.ShouldBe(get.Headers.Location);
-        }
+        site.Host.Reads.Count.ShouldBe(reads);
+        site.Cache.ShouldHaveSingleItem();
+    }
 
-        static IEnumerable<string> Names(HttpResponseMessage answer) => answer.Headers.Select(header => header.Key);
+    [Fact]
+    public async Task Head_on_a_static_file_ignores_a_range()
+    {
+        await using var site = new SiteFactory();
+        using var request = new HttpRequestMessage(HttpMethod.Head, "/favicon.svg");
+        request.Headers.Range = new RangeHeaderValue(0, 9);
+
+        (await site.Browser().SendAsync(request, Cancellation)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Theory]
@@ -67,6 +97,13 @@ public class RequestTests
     [InlineData("/en/articles/", "/en/articles")]
     [InlineData("/en/Articles/page/2/", "/en/articles/page/2")]
     [InlineData("/fr-ca/articles", "/fr-CA/articles")]
+    [InlineData("/en/Tags/DotNet/", "/en/tags/dotnet")]
+    [InlineData("/en/tags/dotnet/page/02", "/en/tags/dotnet/page/2")]
+    [InlineData("/en/Authors/ada", "/en/authors/ada")]
+    [InlineData("/en/authors/ada/Page/2", "/en/authors/ada/page/2")]
+    [InlineData("/Sitemap.xml", "/sitemap.xml")]
+    [InlineData("/sitemap.XML/", "/sitemap.xml")]
+    [InlineData("/Sitemap-01.xml", "/sitemap-1.xml")]
     [InlineData("/fr-ca/Articles/hello?a=1&b=%2F", "/fr-CA/articles/hello?a=1&b=%2F")]
     public async Task Another_case_or_a_last_slash_redirects_to_the_canonical_path(string path, string canonical)
     {
@@ -116,6 +153,33 @@ public class RequestTests
         (await answer.Content.ReadAsStringAsync(Cancellation)).ShouldContain("Page not found");
     }
 
+    // The form protection of ASP.NET Core, which comes before the page.
+    [Theory]
+    [InlineData("/en/articles")]
+    [InlineData("/en/articles/unknown")]
+    public async Task A_post_without_a_token_to_a_page_is_refused_before_a_read(string path)
+    {
+        await using var site = new SiteFactory();
+
+        var answer = await site.Browser().PostAsync(path, new FormUrlEncodedContent([]), Cancellation);
+
+        answer.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        site.Host.Reads.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task The_health_endpoint_does_not_read_the_host()
+    {
+        await using var site = new SiteFactory();
+        site.Host.Down = true;
+
+        var answer = await site.Browser().GetAsync("/health", Cancellation);
+
+        answer.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await answer.Content.ReadAsStringAsync(Cancellation)).ShouldBe("Healthy");
+        site.Host.Reads.ShouldBeEmpty();
+    }
+
     [Theory]
     [InlineData("/en/articles")]
     [InlineData("/robots.txt")]
@@ -125,7 +189,10 @@ public class RequestTests
     {
         await using var site = new SiteFactory();
 
-        (await site.Browser().DeleteAsync(path, Cancellation)).StatusCode.ShouldBe(HttpStatusCode.MethodNotAllowed);
+        var answer = await site.Browser().DeleteAsync(path, Cancellation);
+
+        answer.StatusCode.ShouldBe(HttpStatusCode.MethodNotAllowed);
+        answer.Content.Headers.Allow.ShouldContain("GET");
     }
 
     [Fact]
@@ -169,7 +236,9 @@ public class RequestTests
         var answer = await PreviewAsync(site);
 
         answer.Headers.GetValues("Referrer-Policy").ShouldBe(["no-referrer"]);
-        (await answer.Content.ReadAsStringAsync(Cancellation)).ShouldContain("Exit preview");
+        var page = await answer.Content.ReadAsStringAsync(Cancellation);
+        page.ShouldContain("Exit preview");
+        page.ShouldNotContain("application/ld+json");
     }
 
     [Fact]
@@ -194,6 +263,9 @@ public class RequestTests
         answer.StatusCode.ShouldBe(HttpStatusCode.OK);
         answer.Content.Headers.ContentType.ShouldBe(new MediaTypeHeaderValue("image/svg+xml"));
     }
+
+    private static Task<HttpResponseMessage> HeadAsync(HttpClient client, string path) =>
+        client.SendAsync(new HttpRequestMessage(HttpMethod.Head, path), HttpCompletionOption.ResponseHeadersRead, Cancellation);
 
     // A token of the right shape that the host does not take, so the page is the published one.
     private static Task<HttpResponseMessage> PreviewAsync(SiteFactory site)

@@ -1,11 +1,18 @@
-@if (Author?.Name is not null || PublishedOn is not null)
+@* The category, the author and the publish date, those that the article has. *@
+@inject IOptions<RenderingOptions> Rendering
+
+@if (Article.Category is not null || Article.Author?.Entry is not null || Article.PublishedOn is not null)
 {
     <p class="flex flex-wrap gap-3 text-sm text-gray-600">
-        @if (Author?.Name is { } name)
+        @if (Article.Category is { } category)
         {
-            <span>@name</span>
+            <span>@SiteTexts.Of(Locale, Rendering.Value).Categories.GetValueOrDefault(category, category)</span>
         }
-        @if (PublishedOn is { } publishedOn)
+        @if (Article.Author?.Entry is { } author)
+        {
+            <AuthorLink Author="author" Locale="@Locale" />
+        }
+        @if (Article.PublishedOn is { } publishedOn)
         {
             <PublishDate Value="publishedOn" Locale="@Locale" />
         }
@@ -13,11 +20,8 @@
 }
 
 @code {
-    [Parameter]
-    public Author? Author { get; set; }
-
-    [Parameter]
-    public DateTimeOffset? PublishedOn { get; set; }
+    [Parameter, EditorRequired]
+    public Article Article { get; set; } = default!;
 
     [Parameter, EditorRequired]
     public string Locale { get; set; } = "";

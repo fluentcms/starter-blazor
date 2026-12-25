@@ -1,27 +1,31 @@
 @page "/Error"
 @using System.Diagnostics
+@inject IOptions<RenderingOptions> Rendering
 
-<PageTitle>Error</PageTitle>
+@{
+    var texts = SiteTexts.Of(PageLocale.Of(HttpContext), Rendering.Value);
+}
+<PageTitle>@(texts.SomethingWentWrong + Rendering.Value.TitleSuffix)</PageTitle>
 
-<h1 class="text-3xl font-semibold tracking-tight">Something went wrong</h1>
-<p class="mt-4">The page could not be shown. Try again in a moment.</p>
+<h1 class="text-3xl font-semibold tracking-tight">@texts.SomethingWentWrong</h1>
+<p class="mt-4">@texts.PageNotShown</p>
 @if (RequestId is not null)
 {
-    <p class="mt-4 text-sm text-gray-600">Request ID: <code>@RequestId</code></p>
+    <p class="mt-4 text-sm text-gray-600">@texts.RequestId <code>@RequestId</code></p>
 }
 
 @code {
     [CascadingParameter]
-    private HttpContext? HttpContext { get; set; }
+    private HttpContext HttpContext { get; set; } = default!;
 
     private string? RequestId { get; set; }
 
     protected override void OnInitialized()
     {
-        RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+        RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier;
 
         // Requested at its own address, and not shown for an exception, the page would be a 200.
-        if (HttpContext is { Response.StatusCode: StatusCodes.Status200OK })
+        if (HttpContext.Response.StatusCode == StatusCodes.Status200OK)
         {
             HttpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
         }

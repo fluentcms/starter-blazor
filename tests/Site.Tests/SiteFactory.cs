@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.OutputCaching;
@@ -15,6 +17,9 @@ namespace Site.Tests;
 internal sealed class SiteFactory(params (string Key, string Value)[] settings) : WebApplicationFactory<Program>
 {
     public const string Secret = "test-signing-secret";
+
+    // The address that a request comes from, which the test server does not set.
+    public const string AddressHeader = "Test-Address";
 
     public string Environment { get; init; } = "Production";
 
@@ -56,11 +61,25 @@ internal sealed class SiteFactory(params (string Key, string Value)[] settings) 
         builder.ConfigureLogging(logging => logging.ClearProviders().AddProvider(Log));
         builder.ConfigureTestServices(services =>
         {
+            services.AddTransient<IStartupFilter, AddressFilter>();
             services.ConfigureHttpClientDefaults(http => http.ConfigurePrimaryHttpMessageHandler(() => Host));
 
             var store = services.Last(service => service.ServiceType == typeof(IOutputCacheStore));
             services.AddSingleton<IOutputCacheStore>(provider => new RecordingStore((IOutputCacheStore)store.ImplementationFactory!(provider), Cache));
         });
+    }
+
+    private sealed class AddressFilter : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use((context, nextMiddleware) =>
+            {
+                context.Connection.RemoteIpAddress = IPAddress.TryParse(context.Request.Headers[AddressHeader], out var address) ? address : null;
+                return nextMiddleware(context);
+            });
+            next(app);
+        };
     }
 
     internal sealed record Stored(string[] Tags, TimeSpan Lifetime);
@@ -101,12 +120,19 @@ internal sealed class LogRecorder : ILoggerProvider
     }
 }
 
-// One article, `hello` in every locale, with an image and a link to itself in its body.
+// One article, `hello` in every locale, with an image and a link to itself in its body, of the author `ada` and with the
+// tag `dotnet`.
 internal sealed class StubHost : HttpMessageHandler
 {
     public static readonly Guid ArticleId = new("0193a0c2-5f4e-7c1d-9a3b-2b8f6e1d4c70");
 
     public static readonly Guid ImageId = new("0193a0c2-5f4e-7c1d-9a3b-2b8f6e1d4c71");
+
+    public static readonly Guid AuthorId = new("0193a0c2-5f4e-7c1d-9a3b-2b8f6e1d4c73");
+
+    public static readonly Guid TagId = new("0193a0c2-5f4e-7c1d-9a3b-2b8f6e1d4c74");
+
+    private static readonly string Tag = $$"""{ "id": "{{TagId}}", "type": "tag", "locale": "", "name": "dotnet", "slug": "dotnet" }""";
 
     public bool Down { get; set; }
 
@@ -115,6 +141,18 @@ internal sealed class StubHost : HttpMessageHandler
     public bool LinksDown { get; set; }
 
     public string Alt { get; set; } = "A harbour";
+
+    public string Title { get; set; } = "Hello";
+
+    public string VideoUrl { get; set; } = "https://video.example.test/watch?v=1&t=2";
+
+    // The locale whose article has no slug of its own, so that the host answers the one of another locale.
+    public string? WithoutSlug { get; set; }
+
+    // The list has one more page than the one asked for.
+    public bool HasNext { get; set; }
+
+    public bool NoArticles { get; set; }
 
     public ConcurrentQueue<string> Reads { get; } = [];
 
@@ -143,19 +181,40 @@ internal sealed class StubHost : HttpMessageHandler
         var locale = query.Split('?', '&').FirstOrDefault(part => part.StartsWith("locale=", StringComparison.Ordinal))?["locale=".Length..] ?? "en";
         return path switch
         {
-            $"{Delivery}article" => Json(HttpStatusCode.OK, $$"""{ "items": [{{Article(locale)}}] }"""),
+            $"{Delivery}article" => Json(
+                HttpStatusCode.OK, $$"""{ "items": [{{(NoArticles ? "" : Article(locale))}}], "nextCursor": {{(HasNext ? "\"next\"" : "null")}} }"""),
+            $"{Delivery}author" => Json(HttpStatusCode.OK, $$"""{ "items": [{{Author}}] }"""),
+            $"{Delivery}author/by/slug/ada" => Json(HttpStatusCode.OK, Author),
+            $"{Delivery}tag" => Json(HttpStatusCode.OK, $$"""{ "items": [{{Tag}}] }"""),
+            $"{Delivery}tag/by/slug/dotnet" => Json(HttpStatusCode.OK, Tag),
             $"{Delivery}article/by/slug/hello" => Json(HttpStatusCode.OK, Article(locale)),
             _ when path == $"{Delivery}article/{ArticleId}" => Json(HttpStatusCode.OK, Article(locale)),
-            _ when path == $"{Delivery}media/{ImageId}" => Json(HttpStatusCode.OK, $$"""
-                { "id": "{{ImageId}}", "mimeType": "image/png", "width": 640, "height": 480, "isPrivate": false, "alt": "{{Alt}}", "urls": { "original": "/media/{{ImageId}}/original/harbour.png" } }
-                """),
+            _ when path == $"{Delivery}media/{ImageId}" => Json(HttpStatusCode.OK, Image),
             _ => Json(HttpStatusCode.NotFound, """{ "status": 404, "code": "FCMS2001", "title": "Not found" }"""),
         };
     }
 
-    private static string Article(string locale) => $$"""
+    private string Image => $$"""
         {
-          "id": "{{ArticleId}}", "locale": "{{locale}}", "title": "Hello", "slug": "hello",
+          "id": "{{ImageId}}", "type": "media", "mimeType": "image/png", "width": 640, "height": 480, "isPrivate": false, "alt": "{{Alt}}",
+          "urls": { "original": "/media/{{ImageId}}/original/harbour.png" }
+        }
+        """;
+
+    private string Author => $$"""
+        {
+          "id": "{{AuthorId}}", "type": "author", "locale": "", "name": "Ada", "slug": "ada", "avatar": {{Image}},
+          "bio": { "type": "doc", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Writes about harbours." }] }] }
+        }
+        """;
+
+    private string Article(string locale) => $$"""
+        {
+          "id": "{{ArticleId}}", "locale": "{{locale}}", "title": {{JsonSerializer.Serialize(Title)}}, "slug": "hello",
+          "fallbacks": {{(locale == WithoutSlug ? """{ "slug": "en" }""" : "null")}},
+          "author": {{Author}}, "tags": [{{Tag}}], "hero": {{Image}},
+          "category": "news", "publishedOn": "2026-12-01T23:30:00-05:00", "updatedAt": "2026-12-03T10:00:00Z",
+          "videoUrl": {{JsonSerializer.Serialize(VideoUrl)}},
           "body": { "type": "doc", "content": [
             { "type": "paragraph", "content": [{ "type": "text", "text": "Again", "marks": [{ "type": "entryLink", "attrs": { "entryType": "article", "entryId": "{{ArticleId}}" } }] }] },
             { "type": "media", "attrs": { "mediaId": "{{ImageId}}" } }

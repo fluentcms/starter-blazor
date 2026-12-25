@@ -52,6 +52,29 @@ public static class PageCache
             });
             return next(context);
         });
+
+        // The method is part of the key, so a HEAD would read the host for an entry of its own. Below this point it is a GET,
+        // whose body the server leaves out, and it is put back for what runs after it. A HEAD ignores a Range, which a GET of
+        // a static file does not.
+        app.Use(async (context, next) =>
+        {
+            var request = context.Request;
+            if (!HttpMethods.IsHead(request.Method) || request.Headers.Range.Count > 0)
+            {
+                await next(context);
+                return;
+            }
+
+            request.Method = HttpMethods.Get;
+            try
+            {
+                await next(context);
+            }
+            finally
+            {
+                request.Method = HttpMethods.Head;
+            }
+        });
         return app.UseOutputCache();
     }
 

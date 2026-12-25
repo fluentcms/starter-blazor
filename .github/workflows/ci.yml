@@ -44,7 +44,16 @@ jobs:
           dotnet Site.dll &
           trap "kill $!" EXIT
           curl -sS --fail --retry 30 --retry-delay 1 --retry-connrefused http://127.0.0.1:5100/robots.txt
+          curl -sS --fail http://127.0.0.1:5100/health
           curl -sS --fail -o /dev/null http://127.0.0.1:5100/app.css
           test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:5100/missing)" = 404
+      - name: Build the image, start it and request its health
+        if: runner.os == 'Linux'
+        run: |
+          docker build -t site .
+          docker run -d --name site -p 127.0.0.1:8080:8080 -e FluentCms__Url=https://cms.example.test -e FluentCms__Key=unused -e FluentCms__Rendering__Origin=https://site.example.test site
+          trap "docker logs site; docker rm -f site" EXIT
+          curl -sS --fail --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8080/health
+          curl -sS --fail -o /dev/null http://127.0.0.1:8080/app.css
       - run: npx --yes markdownlint-cli2@0.25.0 "**/*.md"
         if: runner.os == 'Linux'
