@@ -189,7 +189,10 @@ public class RequestTests
     {
         await using var site = new SiteFactory();
 
-        (await site.Browser().DeleteAsync(path, Cancellation)).StatusCode.ShouldBe(HttpStatusCode.MethodNotAllowed);
+        var answer = await site.Browser().DeleteAsync(path, Cancellation);
+
+        answer.StatusCode.ShouldBe(HttpStatusCode.MethodNotAllowed);
+        answer.Content.Headers.Allow.ShouldContain("GET");
     }
 
     [Fact]
