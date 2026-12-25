@@ -1,13 +1,17 @@
 version: 2
 updates:
   - package-ecosystem: nuget
-    directory: /
+    # Only the projects in a folder named here are read, and each has a lock file. The tests' holds the packages of the site
+    # too, so an update of the two is one pull request, which a group makes it.
+    directories: ["/", "/tests/Site.Tests"]
     schedule:
       interval: weekly
     groups:
       # FluentCMS.Client, FluentCMS.Rendering and the tool share the version of the host.
       fluentcms:
         patterns: ["FluentCMS.*"]
+      packages:
+        patterns: ["*"]
     ignore:
       # The Blazor script follows the major version of the target framework.
       - dependency-name: Microsoft.AspNetCore.App.Internal.Assets
@@ -19,6 +23,17 @@ updates:
     ignore:
       # The project targets net10.0.
       - dependency-name: dotnet-sdk
+        update-types: ["version-update:semver-major"]
+  # The base images of the Dockerfile, pinned by tag and digest.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # The project targets net10.0. Dependabot may name an image with its registry or without.
+      - dependency-name: "dotnet/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "mcr.microsoft.com/dotnet/*"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
