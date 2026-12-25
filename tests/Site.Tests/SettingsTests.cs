@@ -1,6 +1,9 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Shouldly;
+using Site.Infrastructure;
 
 namespace Site.Tests;
 
@@ -23,11 +26,13 @@ public class SettingsTests
     [InlineData("Site:TimeZone", "")]
     [InlineData("Site:TimeZone", "Romance Standard Time")]
     [InlineData("Site:PageReadsPerMinute", "-1")]
-    public async Task A_wrong_setting_of_the_site_stops_it_with_the_name_of_the_setting(string name, string value)
+    public void A_wrong_setting_of_the_site_stops_it_with_the_name_of_the_setting(string name, string value)
     {
-        await using var site = new SiteFactory((name, value));
+        // Not through SiteFactory: a site that stops as it starts may be disposed before the factory has read its error.
+        var settings = new ConfigurationBuilder().AddInMemoryCollection([new(name, value)]).Build();
+        using var services = new ServiceCollection().AddSingleton<IConfiguration>(settings).AddSiteOptions().BuildServiceProvider();
 
-        Should.Throw<OptionsValidationException>(site.Browser).Message.ShouldStartWith($"The setting {name} is");
+        Should.Throw<OptionsValidationException>(services.GetRequiredService<IStartupValidator>().Validate).Message.ShouldStartWith($"The setting {name} is");
     }
 
     [Theory]
