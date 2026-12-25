@@ -1,4 +1,5 @@
 @* The article as an object, however it was read, with the head of its page. *@
+@inject IOptions<RenderingOptions> Rendering
 
 <CmsHead Title="@(NonEmpty(Article.Seo?.MetaTitle) ?? Article.Title)" Description="@Article.Seo?.MetaDescription"
          Image="ImageAsset.From(Article.Hero)" Entry="Article" Translations="Translations" OpenGraphType="article" />
@@ -6,9 +7,13 @@
 <article class="space-y-6">
     <header class="space-y-2">
         <h1 class="text-3xl font-semibold tracking-tight">@Article.Title</h1>
-        <Byline Author="Article.Author?.Entry" PublishedOn="Article.PublishedOn" Locale="@Locale" />
+        <Byline Article="Article" Locale="@Locale" />
     </header>
     <CmsImage Image="ImageAsset.From(Article.Hero)" Sizes="@ImageSizes.Column" loading="eager" class="h-auto w-full rounded" />
+    @if (VideoAddress is { } video)
+    {
+        <p><a href="@video" class="text-blue-700 underline">@Texts.WatchTheVideo</a></p>
+    }
     @if (Article.Body is not null)
     {
         <div class="space-y-4 leading-7">
@@ -16,7 +21,15 @@
         </div>
     }
     <Sections Blocks="Article.Sections" />
-    <TagList Tags="Article.Tags" />
+    <TagList Tags="Article.Tags" Locale="@Locale" />
+    @if (Article.Author?.Entry is { } author && (author.Bio is not null || author.Avatar is not null))
+    {
+        <aside aria-label="@Texts.AboutTheAuthor" class="border-t border-gray-200 pt-6">
+            <AuthorBio Author="author" References="References">
+                <p class="font-semibold"><AuthorLink Author="author" Locale="@Locale" /></p>
+            </AuthorBio>
+        </aside>
+    }
 </article>
 
 @code {
@@ -31,6 +44,14 @@
 
     [Parameter, EditorRequired]
     public string Locale { get; set; } = "";
+
+    private SiteTexts Texts => SiteTexts.Of(Locale, Rendering.Value);
+
+    // An author typed it, so only a web address becomes a link: not javascript:, for one.
+    private string? VideoAddress =>
+        Uri.TryCreate(Article.VideoUrl, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+            ? uri.AbsoluteUri
+            : null;
 
     private static string? NonEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 }

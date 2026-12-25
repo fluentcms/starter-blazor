@@ -1,6 +1,8 @@
+@* The day of the publish date in the time zone of the site. *@
 @using System.Globalization
+@inject IOptions<SiteOptions> Site
 
-<time datetime="@Value.UtcDateTime.ToString("O", CultureInfo.InvariantCulture)">@Value.UtcDateTime.ToString("D", CultureInfo.GetCultureInfo(Locale))</time>
+<time datetime="@Value.UtcDateTime.ToString("O", CultureInfo.InvariantCulture)">@Local.ToString("D", CultureInfo.GetCultureInfo(Locale))</time>
 
 @code {
     [Parameter, EditorRequired]
@@ -8,4 +10,6 @@
 
     [Parameter, EditorRequired]
     public string Locale { get; set; } = "";
+
+    private DateTimeOffset Local => TimeZoneInfo.ConvertTime(Value, TimeZoneInfo.FindSystemTimeZoneById(Site.Value.TimeZone));
 }

@@ -1,7 +1,7 @@
-@* Translations are the shown article in the other locales; a locale without one links to its list. *@
+@* The page in the other locales; a locale without it links to its list. *@
 @inject IOptions<RenderingOptions> Rendering
 
-<nav aria-label="Language" class="mb-8 flex justify-end gap-3 text-sm uppercase">
+<nav aria-label="@SiteTexts.Of(Current, Rendering.Value).Language" class="mb-8 flex justify-end gap-3 text-sm uppercase">
     @foreach (var locale in Rendering.Value.Locales)
     {
         if (locale == Current)
@@ -10,10 +10,7 @@
         }
         else
         {
-            var href = Translations?.FirstOrDefault(article => article.Locale == locale)?.Slug is { } slug
-                ? ArticlePaths.Article(locale, slug)
-                : ArticlePaths.List(locale);
-            <a href="@href" hreflang="@locale" class="text-blue-700 underline">@locale</a>
+            <a href="@(PathOf?.Invoke(locale) ?? ArticlePaths.List(locale))" hreflang="@locale" class="text-blue-700 underline">@locale</a>
         }
     }
 </nav>
@@ -22,6 +19,7 @@
     [Parameter, EditorRequired]
     public string Current { get; set; } = "";
 
+    // The path of the page in another locale, null where it has none.
     [Parameter]
-    public IReadOnlyList<Article>? Translations { get; set; }
+    public Func<string, string?>? PathOf { get; set; }
 }

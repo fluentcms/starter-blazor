@@ -1,0 +1,34 @@
+@page "/{Locale}/authors/{Slug}"
+@page "/{Locale}/authors/{Slug}/page/{Page:int}"
+@attribute [OutputCache(PolicyName = PageCache.Policy)]
+@attribute [EnableRateLimiting(PageRateLimit.Policy)]
+@inherits ArticleListBase
+
+@if (List is not null && read is not null)
+{
+    var author = read.Author;
+
+    @* An author is the same in every locale, so the first page exists in each. *@
+    <CmsHead Title="@(author.Name ?? Slug)" Path="@ArticlePaths.Author(Locale, Slug, CurrentPage)" Locale="@Locale"
+             Image="ImageAsset.From(author.Avatar)" Entry="@(CurrentPage == 1 ? author : null)" OpenGraphType="profile" />
+
+    <LocaleSwitch Current="@Locale" PathOf="locale => ArticlePaths.Author(locale, Slug)" />
+    <h1 class="mb-8 text-3xl font-semibold tracking-tight">@(author.Name ?? Slug)</h1>
+    <div class="mb-10">
+        <AuthorBio Author="author" References="read.References" />
+    </div>
+    <ArticleItems List="List" Page="CurrentPage" PathOf="page => ArticlePaths.Author(Locale, Slug, page)" Locale="@Locale" />
+}
+
+@code {
+    private AuthorRead? read;
+
+    [Parameter]
+    public string Slug { get; set; } = "";
+
+    protected override async Task<ArticleList?> ReadAsync(CancellationToken cancellationToken)
+    {
+        read = await Reader.ListByAuthorAsync(Locale, Slug, CurrentPage, cancellationToken);
+        return read?.Articles;
+    }
+}

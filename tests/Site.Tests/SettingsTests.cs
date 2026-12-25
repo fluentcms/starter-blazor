@@ -19,6 +19,18 @@ public class SettingsTests
     }
 
     [Theory]
+    [InlineData("Site:TimeZone", "Nowhere")]
+    [InlineData("Site:TimeZone", "")]
+    [InlineData("Site:TimeZone", "Romance Standard Time")]
+    [InlineData("Site:PageReadsPerMinute", "-1")]
+    public async Task A_wrong_setting_of_the_site_stops_it_with_the_name_of_the_setting(string name, string value)
+    {
+        await using var site = new SiteFactory((name, value));
+
+        Should.Throw<OptionsValidationException>(site.Browser).Message.ShouldStartWith($"The setting {name} is");
+    }
+
+    [Theory]
     [InlineData("Production", "http://cms.example.test", 1)]
     [InlineData("Production", "https://cms.example.test", 0)]
     [InlineData("Development", "http://cms.example.test", 0)]

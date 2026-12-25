@@ -1,0 +1,31 @@
+@page "/{Locale}/tags/{Slug}"
+@page "/{Locale}/tags/{Slug}/page/{Page:int}"
+@attribute [OutputCache(PolicyName = PageCache.Policy)]
+@attribute [EnableRateLimiting(PageRateLimit.Policy)]
+@inherits ArticleListBase
+
+@if (List is not null && tag is not null)
+{
+    var title = Texts.Tagged(tag.Name ?? Slug);
+
+    @* A tag is the same in every locale, so its first page exists in each. *@
+    <CmsHead Title="@title" Path="@ArticlePaths.Tag(Locale, Slug, CurrentPage)" Locale="@Locale" Entry="@(CurrentPage == 1 ? tag : null)" />
+
+    <LocaleSwitch Current="@Locale" PathOf="locale => ArticlePaths.Tag(locale, Slug)" />
+    <h1 class="mb-8 text-3xl font-semibold tracking-tight">@title</h1>
+    <ArticleItems List="List" Page="CurrentPage" PathOf="page => ArticlePaths.Tag(Locale, Slug, page)" Locale="@Locale" />
+}
+
+@code {
+    private Tag? tag;
+
+    [Parameter]
+    public string Slug { get; set; } = "";
+
+    protected override async Task<ArticleList?> ReadAsync(CancellationToken cancellationToken)
+    {
+        var read = await Reader.ListByTagAsync(Locale, Slug, CurrentPage, cancellationToken);
+        tag = read?.Tag;
+        return read?.Articles;
+    }
+}

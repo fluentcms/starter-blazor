@@ -1,0 +1,64 @@
+@* A page of a list of articles, with the links to the page before and after it. *@
+@inject IOptions<RenderingOptions> Rendering
+
+@{
+    var texts = SiteTexts.Of(Locale, Rendering.Value);
+}
+@if (List.Items.Count == 0)
+{
+    <p>@texts.NoArticles</p>
+}
+<ul class="space-y-6">
+    @foreach (var article in List.Items)
+    {
+        <li @key="article.Id" class="flex gap-4">
+            <CmsImage Image="ImageAsset.From(article.Hero)" Alt="" Sizes="7rem" class="h-16 w-28 shrink-0 rounded object-cover" />
+            <div class="space-y-2">
+                <h2 class="text-lg font-semibold">
+                    @if (ArticlePaths.Article(Locale, article) is { } href)
+                    {
+                        <a href="@href" class="hover:underline">@(article.Title ?? article.Slug)</a>
+                    }
+                    else
+                    {
+                        @article.Title
+                    }
+                </h2>
+                <Byline Article="article" Locale="@Locale" />
+                <TagList Tags="article.Tags" Locale="@Locale" />
+            </div>
+        </li>
+    }
+</ul>
+@if (List.Items.Count > 0 && (Page > 1 || List.HasNext))
+{
+    <nav aria-label="@texts.Pagination" class="mt-10 flex justify-between">
+        @if (Page > 1)
+        {
+            <a href="@PathOf(Page - 1)" rel="prev" class="text-blue-700 underline">@texts.Previous</a>
+        }
+        else
+        {
+            <span></span>
+        }
+        @if (List.HasNext)
+        {
+            <a href="@PathOf(Page + 1)" rel="next" class="text-blue-700 underline">@texts.Next</a>
+        }
+    </nav>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public ArticleList List { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public int Page { get; set; }
+
+    // The path of a page of this list by its number.
+    [Parameter, EditorRequired]
+    public Func<int, string> PathOf { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public string Locale { get; set; } = "";
+}

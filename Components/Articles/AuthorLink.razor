@@ -1,0 +1,17 @@
+@* The author's name, linked to the author's page. *@
+@if (!string.IsNullOrEmpty(Author.Slug))
+{
+    <a href="@ArticlePaths.Author(Locale, Author.Slug)" class="underline">@(Author.Name ?? Author.Slug)</a>
+}
+else
+{
+    <span>@Author.Name</span>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public Author Author { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public string Locale { get; set; } = "";
+}

@@ -2,18 +2,12 @@
    everywhere else and once the host refuses the token. data-enhance-nav="false": the exit is a full load. *@
 @inject IOptions<RenderingOptions> Rendering
 
+@{
+    var texts = SiteTexts.Of(Locale, Rendering.Value);
+}
 <aside role="status" class="mb-8 flex items-center justify-between gap-4 rounded border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-    <span>
-        @if (IsDraft)
-        {
-            <text>You are viewing a draft preview.</text>
-        }
-        else
-        {
-            <text>This is the published article, not the draft. To see the draft, open its preview again from the admin.</text>
-        }
-    </span>
-    <a href="@ExitHref" data-enhance-nav="false" class="shrink-0 font-medium underline">Exit preview</a>
+    <span>@(IsDraft ? texts.DraftPreview : texts.PublishedInPreview)</span>
+    <a href="@ExitHref" data-enhance-nav="false" class="shrink-0 font-medium underline">@texts.ExitPreview</a>
 </aside>
 
 @code {

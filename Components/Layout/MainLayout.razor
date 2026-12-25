@@ -1,4 +1,5 @@
 @inherits LayoutComponentBase
+@inject IOptions<RenderingOptions> Rendering
 
 <header class="border-b border-gray-200">
     <div class="mx-auto flex max-w-2xl items-center justify-between px-6 py-4">
@@ -12,6 +13,11 @@
 
 <footer class="border-t border-gray-200">
     <div class="mx-auto max-w-2xl px-6 py-6 text-sm text-gray-600">
-        Content from <a href="https://github.com/fluentcms/FluentCMS" class="text-blue-700 underline">FluentCMS</a>.
+        @SiteTexts.Of(PageLocale.Of(HttpContext), Rendering.Value).ContentFrom <a href="https://github.com/fluentcms/FluentCMS" class="text-blue-700 underline">FluentCMS</a>.
     </div>
 </footer>
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+}
