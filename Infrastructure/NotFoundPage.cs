@@ -29,28 +29,4 @@ public static class NotFoundPage
             }
         });
     }
-
-    // Routing refuses a method before it compares the whole of a segment such as sitemap-{file}.xml, so that route would make
-    // a 405 of a POST to any missing address of one segment. A route with a parameter refuses the method itself instead.
-    public static void RefuseMethodsInEndpoint(this IEndpointConventionBuilder endpoints) => endpoints.Finally(endpoint =>
-    {
-        if (endpoint is not RouteEndpointBuilder { RoutePattern.Parameters.Count: > 0, RequestDelegate: { } serve }
-            || endpoint.Metadata.OfType<HttpMethodMetadata>().FirstOrDefault() is not { } methods)
-        {
-            return;
-        }
-
-        endpoint.Metadata.Remove(methods);
-        endpoint.RequestDelegate = context =>
-        {
-            if (methods.HttpMethods.Contains(context.Request.Method))
-            {
-                return serve(context);
-            }
-
-            context.Response.StatusCode = StatusCodes.Status405MethodNotAllowed;
-            context.Response.Headers.Allow = string.Join(", ", methods.HttpMethods);
-            return Task.CompletedTask;
-        };
-    });
 }

@@ -2,9 +2,9 @@ using Microsoft.AspNetCore.OutputCaching;
 
 namespace Site.Infrastructure;
 
-// The output cache of the pages, in one place. A page opts in with [OutputCache(PolicyName = PageCache.Policy)]; it carries
-// CacheTags.AllPages, and the tags of what it reads are added during the request by ArticleReader. FluentCMS.Rendering
-// keeps a request with a preview cookie out of the cache. A cached page must not use [StreamRendering]: a streamed page
+// The output cache of the pages, in one place. A page opts in with [OutputCache(PolicyName = PageCache.Policy)]; the
+// tags of what it reads are added during the request by ArticleReader. FluentCMS.Rendering keeps a request with a preview
+// cookie out of the cache. A cached page must not use [StreamRendering]: a streamed page
 // answers 200 for a page not found and sets an antiforgery cookie, so it is never stored.
 public static class PageCache
 {
@@ -28,8 +28,7 @@ public static class PageCache
             options.AddPolicy(Policy, policy => policy
                 .Expire(Lifetime)
                 .SetVaryByQuery([])
-                .SetVaryByHost(false)
-                .Tag(CacheTags.AllPages));
+                .SetVaryByHost(false));
         });
 
     // After the routing that WebApplication adds first, so that the output cache sees the policy of the page's endpoint.

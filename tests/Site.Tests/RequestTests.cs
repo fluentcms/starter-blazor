@@ -242,6 +242,27 @@ public class RequestTests
     }
 
     [Fact]
+    public async Task A_posted_token_opens_the_draft()
+    {
+        await using var site = new SiteFactory(("FluentCms:Rendering:Preview:AdminOrigin", "https://admin.example.test"));
+        var client = site.Browser();
+        var claims = Base64Url.EncodeToString(Encoding.UTF8.GetBytes($$"""{ "exp": {{DateTimeOffset.UtcNow.AddMinutes(10).ToUnixTimeSeconds()}} }"""));
+        using var post = new HttpRequestMessage(HttpMethod.Post, $"/fluentcms/preview?type=article&token=posted&id={StubHost.ArticleId}&locale=en");
+        post.Content = new FormUrlEncodedContent([new("token", $"aaaaaaaa.{claims}.cccccccc")]);
+        post.Headers.Add("Origin", "null");
+        post.Headers.Add("Sec-Fetch-Site", "cross-site");
+        post.Headers.Add("Sec-Fetch-Dest", "iframe");
+
+        var started = await client.SendAsync(post, Cancellation);
+
+        started.StatusCode.ShouldBe(HttpStatusCode.SeeOther);
+        started.Headers.Location!.OriginalString.ShouldBe("/en/articles/hello");
+        using var page = new HttpRequestMessage(HttpMethod.Get, started.Headers.Location);
+        page.Headers.Add("Cookie", started.Headers.GetValues("Set-Cookie").Single().Split(';')[0]);
+        (await (await client.SendAsync(page, Cancellation)).Content.ReadAsStringAsync(Cancellation)).ShouldContain("Exit preview");
+    }
+
+    [Fact]
     public async Task A_preview_cookie_shows_no_banner_on_a_site_without_preview()
     {
         await using var site = new SiteFactory();

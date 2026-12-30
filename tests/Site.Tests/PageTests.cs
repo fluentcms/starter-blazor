@@ -123,7 +123,7 @@ public partial class PageTests
         page.ShouldContain("<a href=\"/en/articles/hello\"");
         var id = type == "tag" ? StubHost.TagId : StubHost.AuthorId;
         site.Host.Reads.ShouldContain(read => read.Contains($"/article?", StringComparison.Ordinal) && read.Contains($"{filter}[eq]={id}", StringComparison.Ordinal));
-        site.Cache.ShouldHaveSingleItem().Tags.ShouldBe(["*", "article", "author", "tag", $"{type}:{id}"], ignoreOrder: true);
+        site.Cache.ShouldHaveSingleItem().Tags.ShouldBe(["fluentcms:all", "article", "author", "tag", $"entry:{id}"], ignoreOrder: true);
     }
 
     [Theory]

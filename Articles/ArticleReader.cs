@@ -40,7 +40,7 @@ public sealed class ArticleReader(
             return null;
         }
 
-        PageCache.AddTags(httpContextAccessor.HttpContext, EntryTag("tag", tag.Id));
+        PageCache.AddTags(httpContextAccessor.HttpContext, EntryTag(tag.Id));
         return new TagRead(tag, await ListAsync(locale, page, ArticleFields.Tags.Eq(tag.Id), cancellationToken));
     }
 
@@ -54,7 +54,7 @@ public sealed class ArticleReader(
             return null;
         }
 
-        PageCache.AddTags(httpContextAccessor.HttpContext, EntryTag("author", author.Id));
+        PageCache.AddTags(httpContextAccessor.HttpContext, EntryTag(author.Id));
 
         var references = LoadReferencesAsync(locale, [author.Bio], cancellationToken);
         var articles = ListAsync(locale, page, ArticleFields.Author.Eq(author.Id), cancellationToken);
@@ -83,7 +83,7 @@ public sealed class ArticleReader(
             return null;
         }
 
-        PageCache.AddTags(httpContextAccessor.HttpContext, EntryTag("article", article.Id));
+        PageCache.AddTags(httpContextAccessor.HttpContext, EntryTag(article.Id));
 
         var references = LoadReferencesAsync(locale, [article.Body, article.Author?.Entry?.Bio], cancellationToken);
         var translations = ReadTranslationsAsync(article.Id, locale, cancellationToken);

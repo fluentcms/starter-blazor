@@ -24,7 +24,7 @@ public class PageCacheTests
         site.Host.Reads.Count.ShouldBe(reads);
         var stored = site.Cache.ShouldHaveSingleItem();
         stored.Lifetime.ShouldBe(PageCache.Lifetime);
-        stored.Tags.ShouldBe(["*", "article", "author", "tag", $"article:{StubHost.ArticleId}"], ignoreOrder: true);
+        stored.Tags.ShouldBe(["fluentcms:all", "article", "author", "tag", $"entry:{StubHost.ArticleId}"], ignoreOrder: true);
     }
 
     [Theory]

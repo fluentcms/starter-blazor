@@ -28,7 +28,7 @@ Take one of the two paths. Keep the host in a folder of its own, beside the site
 ### From the template
 
 ```bash
-dotnet new install FluentCMS.Templates@1.3.0
+dotnet new install FluentCMS.Templates@1.4.0
 dotnet new fluentcms -n BlogHost --sample blog
 cd BlogHost
 dotnet dev-certs https --trust
@@ -80,7 +80,7 @@ Add a `compose.yaml` beside it:
 ```yaml
 services:
   cms:
-    image: ghcr.io/fluentcms/fluentcms:1.3.0
+    image: ghcr.io/fluentcms/fluentcms:1.4.0
     ports:
       - "127.0.0.1:8080:8080"
       - "127.0.0.1:8443:8443"
@@ -152,7 +152,7 @@ The site has five settings to fill in, in the section `FluentCms`:
 | --- | --- | --- | --- | --- |
 | `FluentCms:Url` | `FluentCms__Url` | `http://localhost:5080` | `http://localhost:8080` | the host's origin |
 | `FluentCms:Key` | `FluentCms__Key` | `<key>` | `<key>` | the delivery key |
-| `FluentCms:WebhookSecret` | `FluentCms__WebhookSecret` | `<secret>` | `<secret>` | the [webhook](#webhook)'s signing secret; empty until you add one, and until then `/api/revalidate` answers 404 |
+| `FluentCms:Rendering:Webhook:Secret` | `FluentCms__Rendering__Webhook__Secret` | `<secret>` | `<secret>` | the [webhook](#webhook)'s signing secret; empty until you add one, and until then `/api/revalidate` answers 404 |
 | `FluentCms:Rendering:Origin` | `FluentCms__Rendering__Origin` | `http://localhost:5100` | `http://localhost:5100` | the site's own public origin, for the canonical links and the sitemap; `appsettings.Development.json` has this value |
 | `FluentCms:Rendering:Preview:AdminOrigin` | `FluentCms__Rendering__Preview__AdminOrigin` | `https://localhost:5443` | `https://localhost:8443` | the admin's origin, for [preview](#preview); without it the site has no preview |
 
@@ -239,10 +239,12 @@ A draft of an article shows on the site inside the admin's preview pane. Set two
 2. The preview template of `article`. Sign in to the admin with the administrator you made, open Settings, Site settings, Preview, put this JSON in Templates and save:
 
    ```json
-   { "article": "http://localhost:5100/fluentcms/preview?type=article&token={token}&id={id}&locale={locale}" }
+   { "article": "http://localhost:5100/fluentcms/preview?type=article&id={id}&locale={locale}&token={token:post}" }
    ```
 
-   The admin may show `&` as `\u0026`, which is the same value. For a deployed site, use `https://<site>` in place of `http://localhost:5100`.
+   The admin may show `&` as `\u0026`, which is the same value. For a deployed site, use `https://<site>` in place of `http://localhost:5100`. Name the final address: a redirect in front of the site drops the token.
+
+   With `{token:post}` the admin posts the preview token to the site in a form, so no access log holds it. A host or an admin before FluentCMS 1.4.0 does not know it: use `{token}` there, which puts the token in the address.
 
 3. `FluentCms:Rendering:Preview:AdminOrigin` on the site, which you set above: the admin's origin, `http` or `https`, with no path. The site does not start when the value is not an origin, or is the site's own. Without a value there is no preview, and no other origin may frame the site.
 
@@ -253,7 +255,7 @@ The preview keeps one cookie, `__Host-fluentcms-preview`, which is `HttpOnly; Se
 Limits to know about:
 
 - A request with a well-formed cookie of that name skips the page cache, even when the host does not accept its token. It shows no draft then, but it costs reads of the host.
-- The token is in the query of the preview link. ASP.NET Core's request log records it at the `Information` level, and so does a proxy's access log. The shipped `appsettings.json` keeps `Microsoft.AspNetCore` at `Warning`; keep it there, and redact the query in a proxy's logs.
+- With `{token}` in the template, the token is in the query of the preview link. ASP.NET Core's request log records it at the `Information` level, and so does a proxy's access log. The shipped `appsettings.json` keeps `Microsoft.AspNetCore` at `Warning`; keep it there, and redact the query in a proxy's logs.
 - The exit link and the published view are plain `GET` links, so another site can end a visitor's preview. It can do nothing else with them.
 - After a save that changes the slug, the pane shows no draft until you press its Reload.
 
@@ -275,6 +277,8 @@ The admin is served over HTTPS only and frames the site. The steps above were ru
 
 Firefox and WebKit were Playwright's builds, with Firefox's settings set as preferences. Playwright's WebKit for Windows is not Safari. A site deployed on a server was not tried. A public `https` address, the site behind a Cloudflare quick tunnel, gave the same results before the starter moved to `FluentCMS.Rendering`, and was not tried again since.
 
+These runs and those of Safari used a template with `{token}`. With `{token:post}`, a FluentCMS 1.4.0 host and the site on `http://localhost:5100`, preview was tried in Chromium and in Firefox 155 with their default settings, and works in both.
+
 Safari was checked apart, also before that move, on a macOS runner of GitHub (macOS 26.7 on arm64), with Safari 27.2 driven by `safaridriver`. It ran a template host, the admin on `https://localhost:5443`, and the site in two places:
 
 - `http://localhost:5100` with `dotnet run`, as set up above.
@@ -294,14 +298,14 @@ Where preview does not work:
 
 ## Webhook
 
-A webhook tells the site that content changed. Its target is `/api/revalidate`.
+A webhook tells the site that content changed. `MapFluentCmsWebhook()` of `FluentCMS.Rendering` takes it, at the address `/api/revalidate` that `FluentCms:Rendering:Webhook:Path` in `appsettings.json` names.
 
 Which events to subscribe to depends on the host's output cache (`FluentCms:Delivery:Cache:OutputCache`):
 
 - **On, the default:** subscribe to `cache.invalidated` only. The host sends it after it has cleared its own cache. In FluentCMS 1.0.0 a content event can arrive before that, and the site then caches the old page for up to an hour ([fluentcms/FluentCMS#4104](https://github.com/fluentcms/FluentCMS/issues/4104)). From 1.1.0 the host sends `content.published`, `content.unpublished`, `content.trashed` and `content.restored` only after it has cleared its cache for that change; `content.purged` does not wait. On a host with several instances and the in-memory output cache, only one instance's copies are cleared, and the others serve theirs for up to `FluentCms:Delivery:Cache:OutputCacheDuration`, one minute by default.
 - **Off:** no `cache.invalidated` is sent, so subscribe to the events that change what is published: `content.published`, `content.unpublished`, `content.trashed`, `content.restored`, `content.purged`, `media.updated`, `media.replaced` and `media.deleted`. The site ignores every other event, such as `content.draft_saved` or `media.uploaded`.
 
-The site evicts the pages of each type that a `cache.invalidated` delivery names, in `data.types` or in a type tag of `data.tags`. The sitemap is evicted with the articles, the tags and the authors. Past 100 types it evicts every page and the sitemap, through the tags `*` and `sitemap`. From FluentCMS 1.1.0, `data.types` names every content type for a change of the whole site, such as its name, and the types of the entries that named a deleted asset, so such a change shows on the next request. A 1.0.0 host does not send `data.types`, and there such a change shows when the cache lifetime ends (`PageCache.Lifetime`, one hour). Pages are not tagged with their images, so a change of a media file, such as a new alternative text or a replaced file, evicts every page: that is a `media:<id>` or `media-presets:<site>` tag in `data.tags`, or one of the three media events above. If a page is being rendered when a delivery arrives, the old page can stay cached until the lifetime ends.
+The site evicts the pages of each type that a `cache.invalidated` delivery names, in `data.types` or in a type tag of `data.tags`, and the page of each entry that an entry tag names. The sitemap is evicted with the articles, the tags and the authors. From FluentCMS 1.1.0, `data.types` names every content type for a change of the whole site, such as its name, and the types of the entries that named a deleted asset, so such a change shows on the next request. A 1.0.0 host does not send `data.types`; there the site's tag, `site:<id>`, evicts every page and the sitemap. Pages are not tagged with their images, so a change of a media file, such as a new alternative text or a replaced file, evicts every page: that is a `media:<id>` or `media-presets:<site>` tag in `data.tags`, or one of the three media events above. If a page is being rendered when a delivery arrives, the old page can stay cached until the lifetime ends.
 
 ### A local target
 
@@ -349,11 +353,11 @@ Do not keep these lines on a deployed host. Keep it in Production, with `AllowPr
 4. The host shows the signing secret once, with buttons to show and copy it. In the site folder, stop the site with Ctrl+C, set the secret and run `dotnet run` again, with the same `--urls` if you used one:
 
    ```bash
-   dotnet user-secrets set FluentCms:WebhookSecret <secret>
+   dotnet user-secrets set FluentCms:Rendering:Webhook:Secret <secret>
    dotnet run
    ```
 
-   A published site does not read user secrets: set `FluentCms__WebhookSecret` as in [Deploy](#deploy) and start it again.
+   A published site does not read user secrets: set `FluentCms__Rendering__Webhook__Secret` as in [Deploy](#deploy) and start it again.
 
 5. Press "Send a ping", then "Refresh". The list of deliveries should say "Delivered", with the answer 200.
 
@@ -362,9 +366,9 @@ Now change an article and publish it: the site shows the change on the next requ
 | Answer in the delivery log | Meaning |
 | --- | --- |
 | 200 | handled, or an event the site ignores |
-| 400 | a body the site could not read, or a signed body it cannot use |
+| 400 | a signed body the site cannot use |
 | 401 | missing, wrong or stale signature: check the secret, and the clocks of both machines |
-| 404 | `FluentCms:WebhookSecret` is not set on the site, which also says so in its log at start |
+| 404 | `FluentCms:Rendering:Webhook:Secret` is not set on the site, which also says so in its log at start |
 | 413 | body over 1 MiB |
 
 The endpoint checks the signature over the raw body before it reads it as JSON, and refuses a signature whose time is more than five minutes from the site's clock. Evicting twice does no harm, so the endpoint is idempotent and keeps no store of `X-FluentCMS-Delivery` ids.
@@ -440,7 +444,7 @@ Copy the folder `bin/Release/net10.0/publish` to the server, which needs the ASP
 $env:ASPNETCORE_URLS = "http://localhost:5100"
 $env:FluentCms__Url = "https://<host>"
 $env:FluentCms__Key = "<key>"
-$env:FluentCms__WebhookSecret = "<secret>"
+$env:FluentCms__Rendering__Webhook__Secret = "<secret>"
 $env:FluentCms__Rendering__Origin = "https://<site>"
 $env:FluentCms__Rendering__Preview__AdminOrigin = "https://<admin host>"
 dotnet Site.dll
@@ -450,7 +454,7 @@ dotnet Site.dll
 export ASPNETCORE_URLS=http://localhost:5100
 export FluentCms__Url=https://<host>
 export FluentCms__Key=<key>
-export FluentCms__WebhookSecret=<secret>
+export FluentCms__Rendering__Webhook__Secret=<secret>
 export FluentCms__Rendering__Origin=https://<site>
 export FluentCms__Rendering__Preview__AdminOrigin=https://<admin host>
 dotnet Site.dll
