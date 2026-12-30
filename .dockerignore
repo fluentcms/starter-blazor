@@ -12,7 +12,6 @@
 !Components/
 !Infrastructure/
 !Styles/
-!Webhooks/
 !wwwroot/
 
 # The build makes it.

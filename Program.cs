@@ -4,7 +4,6 @@ using Site.Articles;
 using Site.Components;
 using Site.Components.Articles;
 using Site.Infrastructure;
-using Site.Webhooks;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -59,9 +58,9 @@ app.MapStaticAssets();
 // Razor components map GET and POST only; a HEAD is answered as a GET, and the server leaves the body out.
 app.MapRazorComponents<App>().WithMetadata(new HttpMethodMetadata([HttpMethods.Get, HttpMethods.Head, HttpMethods.Post]));
 
-app.MapFluentCmsSitemap().RefuseMethodsInEndpoint();
+app.MapFluentCmsSitemap();
 app.MapFluentCmsRobots();
-app.MapWebhook();
+app.MapFluentCmsWebhook();
 
 // Says that the site runs, and does not read the host: a site whose host is down still serves its cached pages.
 app.MapHealthChecks("/health");

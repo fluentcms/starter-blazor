@@ -47,7 +47,7 @@ internal sealed class SiteFactory(params (string Key, string Value)[] settings) 
         builder.UseEnvironment(Environment);
         builder.UseSetting("FluentCms:Url", "https://cms.example.test");
         builder.UseSetting("FluentCms:Key", "test-key");
-        builder.UseSetting("FluentCms:WebhookSecret", Secret);
+        builder.UseSetting("FluentCms:Rendering:Webhook:Secret", Secret);
         builder.UseSetting("FluentCms:Rendering:Origin", "https://site.example.test");
         builder.UseSetting("FluentCms:Rendering:Locales:2", "fr-CA");
 

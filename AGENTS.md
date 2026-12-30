@@ -2,7 +2,7 @@
 
 Instructions for a coding agent working in this project, a site made from [starter-blazor](https://github.com/fluentcms/starter-blazor). [README.md](README.md) covers the same topics in more detail.
 
-It is a Blazor Web App on .NET 10 with static server-side rendering only, styled with Tailwind CSS v4, that reads content of a [FluentCMS](https://github.com/fluentcms/FluentCMS) host through its Delivery API with `FluentCMS.Client`. The package `FluentCMS.Rendering` renders rich text, images and the SEO tags, and serves the sitemap, `robots.txt` and the draft preview. The site previews drafts inside the FluentCMS admin and evicts its output cache when the host's webhook says so. It has pages for the articles, the tags and the authors of the Blog sample.
+It is a Blazor Web App on .NET 10 with static server-side rendering only, styled with Tailwind CSS v4, that reads content of a [FluentCMS](https://github.com/fluentcms/FluentCMS) host through its Delivery API with `FluentCMS.Client`. The package `FluentCMS.Rendering` renders rich text, images and the SEO tags, and serves the sitemap, `robots.txt`, the draft preview and the target of the webhook. The site previews drafts inside the FluentCMS admin and evicts its output cache when the host's webhook says so. It has pages for the articles, the tags and the authors of the Blog sample.
 
 ## Layout
 
@@ -16,7 +16,6 @@ It is a Blazor Web App on .NET 10 with static server-side rendering only, styled
 | `Components/App.razor`, `Components/Routes.razor`, `Components/Layout/`, `Components/_Imports.razor` | the document, the router, the layout with the sizes of its images (`ImageSizes.cs`), and the shared `using` lines |
 | `Articles/` | every read of an article, draft or published (`ArticleReader.cs`), the paths of the pages (`ArticlePaths.cs`) and the redirect to them from another letter case or a last slash (`CanonicalPaths.cs`) |
 | `Infrastructure/` | the settings of the host and its client, the settings of the site (`SiteOptions.cs`), the locale of a request (`PageLocale.cs`), the limit on page reads (`PageRateLimit.cs`), the output cache policy (`PageCache.cs`), the cache tags (`CacheTags.cs`), the security headers (`SecurityHeaders.cs`) and the page not found for every method (`NotFoundPage.cs`) |
-| `Webhooks/` | `POST /api/revalidate` (`WebhookEndpoint.cs`) and the signature check (`WebhookSignature.cs`) |
 | `Cms/` | the classes generated from the host's schema |
 | `Styles/app.css`, `wwwroot/favicon.svg` | the source of the stylesheet, and the favicon |
 | `tests/Site.Tests/` | the tests, which run the site in memory on a stub of the host (`SiteFactory.cs`) |
@@ -46,8 +45,8 @@ dotnet fluentcms generate csharp --namespace Site.Cms --output Cms --url <host o
 ## Rules that are easy to break
 
 - `Cms/` is generated. Never edit it; change the content types on the host and generate it again.
-- The delivery key and the webhook secret stay on the server. A preview token reaches the browser only in the preview link and in an `HttpOnly` cookie. Add nothing interactive without a reason, and never give interactive code a key.
-- Every cached page carries the tags of each content type it reads or populates (`CacheTags.cs`), or the webhook cannot reach it. It is cached through the policy of `PageCache.cs`, which adds `*`, the tag that evicts every page. The sitemap has the tag `sitemap` in its place, so what evicts every page evicts both.
+- The delivery key and the webhook secret stay on the server. A preview token reaches the browser only in the start of the preview and in an `HttpOnly` cookie. Add nothing interactive without a reason, and never give interactive code a key.
+- Every cached page carries the tags of each content type it reads or populates (`CacheTags.cs`), or the webhook cannot reach it. It is cached through the policy of `PageCache.cs`. The package tags every cached page itself, for a change that names no type.
 - A cached page must not use `[StreamRendering]`.
 - Class names stay in `Components/`, the only folder Tailwind reads.
 - Nothing reads the host at build time: `dotnet build` must pass with no settings and no host.
@@ -63,7 +62,7 @@ dotnet fluentcms generate csharp --namespace Site.Cms --output Cms --url <host o
 - Pages answer `HEAD` through the metadata that `Program.cs` puts on `MapRazorComponents`.
 - A change of a media file evicts every page, since pages carry no tag of their images.
 - `FluentCMS.Client`, `FluentCMS.Rendering` and the `fluentcms` tool stay at one version, the host's.
-- The webhook endpoint checks the signature over the raw bytes before it parses them.
+- The webhook's endpoint is `MapFluentCmsWebhook()` of the package: its address and its secret are `FluentCms:Rendering:Webhook:Path` and `:Secret`.
 - Every dependency is pinned to an exact version, and the `packages.lock.json` of the site and of the tests change with it. Do not add one without saying so.
 - Facts about Blazor and ASP.NET Core come from the documentation of .NET 10, not from memory.
 
