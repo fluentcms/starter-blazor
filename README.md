@@ -202,7 +202,7 @@ An article shows its category, its publish date in the time zone of `Site:TimeZo
 
 An article that is published in a locale without a slug of its own there has no page in that locale, and the list shows it without a link. That happens when its title has no letter or digit.
 
-The pages are in the ASP.NET Core output cache for one hour, so a change on the host shows later, or at once with a [webhook](#webhook). The cache entries are tagged `*`, `article`, `author`, `tag` and the entry of the page, such as `article:<id>`.
+The pages are in the ASP.NET Core output cache for one hour, so a change on the host shows later, or at once with a [webhook](#webhook). The cache entries are tagged `fluentcms:all`, `article`, `author` and `tag`, and the page of an article, an author or a tag also `entry:<id>`, with the id of that entry.
 
 A path of these pages in another letter case or with a slash at the end, such as `/en/Articles/hello/`, redirects (301) to the one that the site links to, `/en/articles/hello`, before the cache and with its query string. A locale keeps the case of the settings, such as `fr-CA`; slugs are lower case in FluentCMS. The address of the sitemap redirects in the same way.
 
