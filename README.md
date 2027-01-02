@@ -28,7 +28,7 @@ Take one of the two paths. Keep the host in a folder of its own, beside the site
 ### From the template
 
 ```bash
-dotnet new install FluentCMS.Templates@1.4.0
+dotnet new install FluentCMS.Templates@1.5.0
 dotnet new fluentcms -n BlogHost --sample blog
 cd BlogHost
 dotnet dev-certs https --trust
@@ -80,7 +80,7 @@ Add a `compose.yaml` beside it:
 ```yaml
 services:
   cms:
-    image: ghcr.io/fluentcms/fluentcms:1.4.0
+    image: ghcr.io/fluentcms/fluentcms:1.5.0
     ports:
       - "127.0.0.1:8080:8080"
       - "127.0.0.1:8443:8443"
@@ -248,6 +248,8 @@ A draft of an article shows on the site inside the admin's preview pane. Set two
 
 3. `FluentCms:Rendering:Preview:AdminOrigin` on the site, which you set above: the admin's origin, `http` or `https`, with no path. The site does not start when the value is not an origin, or is the site's own. Without a value there is no preview, and no other origin may frame the site.
 
+On a CMS with several sites, also set `FluentCms:Rendering:Preview:Site` (`FluentCms__Rendering__Preview__Site`) on the site to the slug or the id of its own site there. The key alone does not tell the preview which site that is, so without the setting a preview token of another site starts a preview here; with it, the start answers 401 and the log says why. It is for the drafts only: every other read goes to the site of the key. Leave it empty for a CMS with one site.
+
 Then, with the host and the site running, open an article in the admin and press Preview. Reload the admin first if the button is not there. The pane shows the draft with a banner, and a save refreshes it. The "Published page" switch shows the published page; the admin then says that the page does not answer the preview, which is expected. "Exit preview" in the banner leaves the preview and goes to the published article, or to the list when there is none. Any other article shows its published page, with a banner that says so. The lists and the pages of tags and authors show published content. The preview link opens in the admin's pane only: in a tab of its own it answers 403.
 
 The preview keeps one cookie, `__Host-fluentcms-preview`, which is `HttpOnly; Secure; SameSite=None; Partitioned` and lives as long as the token, at most 24 hours. A token from the admin lasts 10 minutes by default (`FluentCms:PreviewTokens:DefaultLifetime` on the host); after that the page is the published one, without the banner, or "Page not found" when the article was never published, and Preview in the admin opens the draft again. Whether a browser keeps it in the admin's frame is in [Browsers](#browsers). A site on plain HTTP under a host name other than `localhost` or a name under `.localhost` cannot be previewed.
@@ -412,6 +414,8 @@ dotnet fluentcms generate csharp --namespace Site.Cms --output Cms --url <host o
 ```
 
 With `--check`, nothing changes, and the command fails when a file is stale.
+
+Content types can also be [defined in the admin](https://github.com/fluentcms/FluentCMS/blob/v1.5.0/docs/runtime-content-types.md) while the host runs. After such a change, generate the classes again from the running host.
 
 The article pages use the classes of the Blog sample. With a schema that has no such types, replace those pages, or the build fails.
 

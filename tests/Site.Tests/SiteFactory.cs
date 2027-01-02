@@ -124,6 +124,9 @@ internal sealed class LogRecorder : ILoggerProvider
 // tag `dotnet`.
 internal sealed class StubHost : HttpMessageHandler
 {
+    // The site of the CMS that every preview token is of.
+    public const string TokenSite = "my-site";
+
     public static readonly Guid ArticleId = new("0193a0c2-5f4e-7c1d-9a3b-2b8f6e1d4c70");
 
     public static readonly Guid ImageId = new("0193a0c2-5f4e-7c1d-9a3b-2b8f6e1d4c71");
@@ -161,6 +164,12 @@ internal sealed class StubHost : HttpMessageHandler
         var path = request.RequestUri!.AbsolutePath;
         var query = Uri.UnescapeDataString(request.RequestUri.Query);
         Reads.Enqueue(path + query);
+        if (request.Headers.Authorization?.Scheme == "Preview"
+            && request.Headers.TryGetValues("X-Cms-Site", out var sites) && sites.Single() != TokenSite)
+        {
+            return Task.FromResult(Json(HttpStatusCode.Forbidden, """{ "status": 403, "code": "FCMS3121", "title": "Outside the site" }"""));
+        }
+
         return Task.FromResult(Answer(path, query));
     }
 

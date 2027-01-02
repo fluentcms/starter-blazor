@@ -51,6 +51,7 @@ dotnet fluentcms generate csharp --namespace Site.Cms --output Cms --url <host o
 - Class names stay in `Components/`, the only folder Tailwind reads.
 - Nothing reads the host at build time: `dotnet build` must pass with no settings and no host.
 - A draft is read through `IPreviewContext` only, which sends the preview token and never the key with it. The site's code never logs the token.
+- The client names no site of the CMS: its key does. On a CMS with several, `FluentCms:Rendering:Preview:Site` names it for the drafts, or a preview token of another site starts a preview.
 - Every answer carries `frame-ancestors`, `X-Content-Type-Options` and `Referrer-Policy`, from `SecurityHeaders.cs`; the package sets the first and a stricter `Referrer-Policy` on preview answers only.
 - A cached page has one address: `CanonicalPaths.cs` runs before the output cache and redirects every other form of its path. Add a new page there.
 - A page that reads the host has `[EnableRateLimiting(PageRateLimit.Policy)]` beside `[OutputCache]`. The limiter runs after the output cache, so that a cached page does not count, and never trusts `X-Forwarded-For` by itself.
