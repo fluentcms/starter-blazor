@@ -4,17 +4,17 @@
     "net10.0": {
       "FluentCMS.Client": {
         "type": "Direct",
-        "requested": "[1.4.0, )",
-        "resolved": "1.4.0",
-        "contentHash": "YbRMmOsijD8CKQ96+smiRqcLgYHrRmcbKfilENQYjHOOea/wZZlHH/yrnOmKKn2N4zZn1YX59lVEMAcSxpapEw=="
+        "requested": "[1.5.0, )",
+        "resolved": "1.5.0",
+        "contentHash": "V0yo0SGY1gdnIhG+PFsi/8JDyah8xKj8vG5KoPSIC7SUJK0O81AFikS+qrtbs2yXY5jAww3qjwd6IKF2zYGx/g=="
       },
       "FluentCMS.Rendering": {
         "type": "Direct",
-        "requested": "[1.4.0, )",
-        "resolved": "1.4.0",
-        "contentHash": "O8pDqO4yOn3qlKuHlaas6q2j0O1DIzXk9R3GKKXLQEH8I4THP/ZJr2LKq+vsnkzR54DCm+IcSTMspXln8OQ7Nw==",
+        "requested": "[1.5.0, )",
+        "resolved": "1.5.0",
+        "contentHash": "l/UkSVbs9J1ib43FATnhey6xkPFZI69+NY98i4Lz7DgnLLhnz6bsX10qn/DAmqkmhY7qNBq83OLjrxO35u2mrQ==",
         "dependencies": {
-          "FluentCMS.Client": "1.4.0"
+          "FluentCMS.Client": "1.5.0"
         }
       },
       "Microsoft.AspNetCore.App.Internal.Assets": {

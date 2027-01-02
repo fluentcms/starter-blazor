@@ -28,7 +28,7 @@ Take one of the two paths. Keep the host in a folder of its own, beside the site
 ### From the template
 
 ```bash
-dotnet new install FluentCMS.Templates@1.4.0
+dotnet new install FluentCMS.Templates@1.5.0
 dotnet new fluentcms -n BlogHost --sample blog
 cd BlogHost
 dotnet dev-certs https --trust
@@ -80,7 +80,7 @@ Add a `compose.yaml` beside it:
 ```yaml
 services:
   cms:
-    image: ghcr.io/fluentcms/fluentcms:1.4.0
+    image: ghcr.io/fluentcms/fluentcms:1.5.0
     ports:
       - "127.0.0.1:8080:8080"
       - "127.0.0.1:8443:8443"
@@ -202,7 +202,7 @@ An article shows its category, its publish date in the time zone of `Site:TimeZo
 
 An article that is published in a locale without a slug of its own there has no page in that locale, and the list shows it without a link. That happens when its title has no letter or digit.
 
-The pages are in the ASP.NET Core output cache for one hour, so a change on the host shows later, or at once with a [webhook](#webhook). The cache entries are tagged `*`, `article`, `author`, `tag` and the entry of the page, such as `article:<id>`.
+The pages are in the ASP.NET Core output cache for one hour, so a change on the host shows later, or at once with a [webhook](#webhook). The cache entries are tagged `fluentcms:all`, `article`, `author` and `tag`, and the page of an article, an author or a tag also `entry:<id>`, with the id of that entry.
 
 A path of these pages in another letter case or with a slash at the end, such as `/en/Articles/hello/`, redirects (301) to the one that the site links to, `/en/articles/hello`, before the cache and with its query string. A locale keeps the case of the settings, such as `fr-CA`; slugs are lower case in FluentCMS. The address of the sitemap redirects in the same way.
 
@@ -247,6 +247,8 @@ A draft of an article shows on the site inside the admin's preview pane. Set two
    With `{token:post}` the admin posts the preview token to the site in a form, so no access log holds it. A host or an admin before FluentCMS 1.4.0 does not know it: use `{token}` there, which puts the token in the address.
 
 3. `FluentCms:Rendering:Preview:AdminOrigin` on the site, which you set above: the admin's origin, `http` or `https`, with no path. The site does not start when the value is not an origin, or is the site's own. Without a value there is no preview, and no other origin may frame the site.
+
+On a CMS with several sites, also set `FluentCms:Rendering:Preview:Site` (`FluentCms__Rendering__Preview__Site`) on the site to the slug or the id of its own site there. The key alone does not tell the preview which site that is, so without the setting a preview token of another site starts a preview here; with it, the start answers 401 and the log says why. It is for the drafts only: every other read goes to the site of the key. Leave it empty for a CMS with one site.
 
 Then, with the host and the site running, open an article in the admin and press Preview. Reload the admin first if the button is not there. The pane shows the draft with a banner, and a save refreshes it. The "Published page" switch shows the published page; the admin then says that the page does not answer the preview, which is expected. "Exit preview" in the banner leaves the preview and goes to the published article, or to the list when there is none. Any other article shows its published page, with a banner that says so. The lists and the pages of tags and authors show published content. The preview link opens in the admin's pane only: in a tab of its own it answers 403.
 
@@ -412,6 +414,8 @@ dotnet fluentcms generate csharp --namespace Site.Cms --output Cms --url <host o
 ```
 
 With `--check`, nothing changes, and the command fails when a file is stale.
+
+Content types can also be [defined in the admin](https://github.com/fluentcms/FluentCMS/blob/v1.5.0/docs/runtime-content-types.md) while the host runs. After such a change, generate the classes again from the running host.
 
 The article pages use the classes of the Blog sample. With a schema that has no such types, replace those pages, or the build fails.
 

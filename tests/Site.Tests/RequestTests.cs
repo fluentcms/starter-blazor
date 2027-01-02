@@ -246,20 +246,26 @@ public class RequestTests
     {
         await using var site = new SiteFactory(("FluentCms:Rendering:Preview:AdminOrigin", "https://admin.example.test"));
         var client = site.Browser();
-        var claims = Base64Url.EncodeToString(Encoding.UTF8.GetBytes($$"""{ "exp": {{DateTimeOffset.UtcNow.AddMinutes(10).ToUnixTimeSeconds()}} }"""));
-        using var post = new HttpRequestMessage(HttpMethod.Post, $"/fluentcms/preview?type=article&token=posted&id={StubHost.ArticleId}&locale=en");
-        post.Content = new FormUrlEncodedContent([new("token", $"aaaaaaaa.{claims}.cccccccc")]);
-        post.Headers.Add("Origin", "null");
-        post.Headers.Add("Sec-Fetch-Site", "cross-site");
-        post.Headers.Add("Sec-Fetch-Dest", "iframe");
 
-        var started = await client.SendAsync(post, Cancellation);
+        var started = await StartPreviewAsync(client);
 
         started.StatusCode.ShouldBe(HttpStatusCode.SeeOther);
         started.Headers.Location!.OriginalString.ShouldBe("/en/articles/hello");
         using var page = new HttpRequestMessage(HttpMethod.Get, started.Headers.Location);
         page.Headers.Add("Cookie", started.Headers.GetValues("Set-Cookie").Single().Split(';')[0]);
         (await (await client.SendAsync(page, Cancellation)).Content.ReadAsStringAsync(Cancellation)).ShouldContain("Exit preview");
+    }
+
+    [Theory]
+    [InlineData("", HttpStatusCode.SeeOther)]
+    [InlineData(StubHost.TokenSite, HttpStatusCode.SeeOther)]
+    [InlineData("another-site", HttpStatusCode.Unauthorized)]
+    public async Task A_token_of_another_site_starts_no_preview_on_a_site_that_names_its_own(string own, HttpStatusCode status)
+    {
+        await using var site = new SiteFactory(
+            ("FluentCms:Rendering:Preview:AdminOrigin", "https://admin.example.test"), ("FluentCms:Rendering:Preview:Site", own));
+
+        (await StartPreviewAsync(site.Browser())).StatusCode.ShouldBe(status);
     }
 
     [Fact]
@@ -287,6 +293,17 @@ public class RequestTests
 
     private static Task<HttpResponseMessage> HeadAsync(HttpClient client, string path) =>
         client.SendAsync(new HttpRequestMessage(HttpMethod.Head, path), HttpCompletionOption.ResponseHeadersRead, Cancellation);
+
+    private static async Task<HttpResponseMessage> StartPreviewAsync(HttpClient client)
+    {
+        var claims = Base64Url.EncodeToString(Encoding.UTF8.GetBytes($$"""{ "exp": {{DateTimeOffset.UtcNow.AddMinutes(10).ToUnixTimeSeconds()}} }"""));
+        using var post = new HttpRequestMessage(HttpMethod.Post, $"/fluentcms/preview?type=article&token=posted&id={StubHost.ArticleId}&locale=en");
+        post.Content = new FormUrlEncodedContent([new("token", $"aaaaaaaa.{claims}.cccccccc")]);
+        post.Headers.Add("Origin", "null");
+        post.Headers.Add("Sec-Fetch-Site", "cross-site");
+        post.Headers.Add("Sec-Fetch-Dest", "iframe");
+        return await client.SendAsync(post, Cancellation);
+    }
 
     // A token of the right shape that the host does not take, so the page is the published one.
     private static Task<HttpResponseMessage> PreviewAsync(SiteFactory site)
